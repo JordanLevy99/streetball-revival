@@ -179,7 +179,7 @@ Stat keys, in `stats.rs` index order 0–14: `points, dunks, alley_oops, assists
 
 ### Task 4: End-to-end check against the real disc
 
-No new code; proves Tasks 1–3 with real matches. Needs `STREET_ISO` (Jordan's image, `/Users/jordanlevy/Downloads/NBA Street Vol. 2 (USA).iso`). The image is only read, never copied into the repo.
+No new code; proves Tasks 1–3 with real matches. Needs `STREET_ISO` (the path to Jordan's own disc image, in his Downloads folder). The image is only read, never copied into the repo.
 
 - [ ] **Step 1: Build.** `cargo build -p street-server -p street-game` → success.
 - [ ] **Step 2: Run a short recorded game.** Start `target/debug/street-server --vol2 "$STREET_ISO" --bind 127.0.0.1 --results /tmp/sr-results` in the background; start two clients: `street-game --iso "$STREET_ISO" --create 127.0.0.1 --players 6 --match e2e --name Home1 --side home --ready --bot --play-to 3` and `street-game --iso "$STREET_ISO" --join 127.0.0.1 --match e2e --name Away1 --side away --ready --bot`. Wait for the server log line `match "e2e" round 0 finished` (cap: 15 minutes).
