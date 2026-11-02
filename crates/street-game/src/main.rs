@@ -210,6 +210,11 @@ struct Args {
 }
 
 fn parse_args() -> Result<Args, String> {
+    parse_args_from(std::env::args().skip(1))
+}
+
+/// The arguments given (without the program's name).
+fn parse_args_from(argv: impl IntoIterator<Item = String>) -> Result<Args, String> {
     let mut args = Args {
         iso: None,
         court: "RUCKER".into(),
@@ -248,7 +253,7 @@ fn parse_args() -> Result<Args, String> {
     };
     let mut menu = false;
     let mut port_given: Option<u16> = None;
-    let mut it = std::env::args().skip(1);
+    let mut it = argv.into_iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().ok_or(format!("{a} needs a value"));
         match a.as_str() {
@@ -397,6 +402,7 @@ fn parse_args() -> Result<Args, String> {
                 o.server = Some(value()?);
                 o.create |= a == "--create";
             }
+            "--home" => go_home(args.online.get_or_insert_with(Default::default)),
             "--match" => args.online.get_or_insert_with(Default::default).match_name = value()?,
             "--name" => args.online.get_or_insert_with(Default::default).name = value()?,
             "--side" => {
@@ -439,12 +445,22 @@ fn parse_args() -> Result<Args, String> {
             o.side = o.side.or(Some(0));
         } else if o.server.is_none() {
             return Err(
-                "--match, --name, --side, --ready, --bot, --mash, --responsive and --watch go with --host or --join"
+                "--match, --name, --side, --ready, --bot, --mash, --responsive and --watch go with --host, --join or --home"
                     .into(),
             );
         }
     }
     Ok(args)
+}
+
+/// `--home`: what the Online page's first row does, keeping the name, side
+/// and the rest given around it.
+fn go_home(o: &mut online::OnlineArgs) {
+    let home = online::OnlineForm::default().args_home();
+    o.server = home.server;
+    o.create = home.create;
+    o.people = home.people;
+    o.match_name = home.match_name;
 }
 
 fn main() {
@@ -981,5 +997,36 @@ mod render_tests {
         // The black first second of a match was the renderer skipping every
         // draw whose pipeline was still compiling in the background.
         assert!(super::render_plugin().synchronous_pipeline_compilation);
+    }
+}
+
+#[cfg(test)]
+mod args_tests {
+    use super::*;
+
+    fn online_of(argv: &[&str]) -> online::OnlineArgs {
+        let args = parse_args_from(argv.iter().map(|a| a.to_string())).unwrap();
+        args.online.expect("online")
+    }
+
+    #[test]
+    fn home_joins_as_the_home_row_does_in_any_order() {
+        let row = online::OnlineForm::default().args_home();
+        for argv in [
+            ["--name", "P1", "--home", "--ready"],
+            ["--home", "--ready", "--name", "P1"],
+        ] {
+            let o = online_of(&argv);
+            assert_eq!(o.server, row.server);
+            assert_eq!(
+                (o.create, o.people, o.match_name.as_str()),
+                (true, 6, "street")
+            );
+            assert_eq!(o.name, "P1");
+            assert!(o.ready);
+            assert_eq!(o.host, None);
+        }
+        let o = online_of(&["--home", "--side", "away", "--bot"]);
+        assert_eq!((o.side, o.bot), (Some(1), true));
     }
 }

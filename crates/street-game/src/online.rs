@@ -149,9 +149,27 @@ impl Default for OnlineForm {
     }
 }
 
+/// The server the Online page's first row plays on.
+pub const HOME_SERVER: &str = "5.78.146.111";
+
+/// The home server: `STREET_HOME_SERVER` when set, else [`HOME_SERVER`].
+pub fn home_server() -> String {
+    home_server_from(std::env::var("STREET_HOME_SERVER").ok())
+}
+
+/// The home server given the environment's value, if any (blank counts as
+/// none).
+fn home_server_from(env: Option<String>) -> String {
+    env.map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| HOME_SERVER.into())
+}
+
 /// The Online page's rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Row {
+    /// Join tonight's match on the home server, or start it.
+    Home,
     /// Host a match for this many people (2 or 6).
     Host(u8),
     /// Join the `k`th match found on this network.
@@ -167,16 +185,16 @@ pub enum Row {
 pub const ROWS: usize = 6;
 
 impl OnlineForm {
-    /// The rows, top to bottom, on the Main Menu's six: hosting, the
-    /// network's match (when one is heard), a code, a server's matches,
-    /// the name, watching (when there is room). Circle backs out, as on
-    /// Play It; the side is picked in the lobby.
+    /// The rows, top to bottom, on the Main Menu's six: the home server,
+    /// hosting, the network's match (when one is heard), a code, the name,
+    /// then a server's matches and watching when there is room. Circle
+    /// backs out, as on Play It; the side is picked in the lobby.
     pub fn row_list(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Host(2), Row::Host(6)];
+        let mut rows = vec![Row::Home, Row::Host(2), Row::Host(6)];
         if !self.lan.is_empty() {
             rows.push(Row::Lan(self.lan_pick.min(self.lan.len() - 1)));
         }
-        rows.extend([Row::Code, Row::Browse, Row::Name, Row::Spectate]);
+        rows.extend([Row::Code, Row::Name, Row::Browse, Row::Spectate]);
         rows.truncate(ROWS);
         rows
     }
@@ -189,6 +207,7 @@ impl OnlineForm {
         self.row_list()
             .iter()
             .map(|row| match *row {
+                Row::Home => "Play on Jordan's server".into(),
                 Row::Host(2) => "Host 1 vs 1".into(),
                 Row::Host(_) => "Host 3 vs 3".into(),
                 Row::Lan(_) => "Join On Network".into(),
@@ -205,6 +224,7 @@ impl OnlineForm {
     /// network's match, the code typed, the name).
     pub fn help(&self, k: usize) -> String {
         match self.row(k) {
+            Row::Home => "Join tonight's game on Jordan's server, or start it.".into(),
             Row::Host(2) if self.spectate => {
                 "Host for two others and watch (Watch Only is on).".into()
             }
@@ -273,6 +293,21 @@ impl OnlineForm {
             people: self.people,
             match_name: self.match_name.clone(),
             spectate: self.spectate,
+            ..OnlineArgs::default()
+        }
+    }
+
+    /// Joining the home server's match, creating it if it has none: three
+    /// on three, to play.
+    pub fn args_home(&self) -> OnlineArgs {
+        OnlineArgs {
+            server: Some(home_server()),
+            create: true,
+            people: 6,
+            match_name: "street".into(),
+            name: self.name.clone(),
+            side: self.side,
+            spectate: false,
             ..OnlineArgs::default()
         }
     }
@@ -2012,24 +2047,24 @@ mod tests {
 
     #[test]
     fn the_page_fits_the_main_menus_six_rows_and_hosts_at_home() {
-        let mut form = OnlineForm {
+        let form = OnlineForm {
             server: " 10.0.0.2 ".into(),
             ..Default::default()
         };
+        // Watch Only gives way to the home server's row (`--watch` keeps
+        // it).
         assert_eq!(
             form.row_list(),
             [
+                Row::Home,
                 Row::Host(2),
                 Row::Host(6),
                 Row::Code,
-                Row::Browse,
                 Row::Name,
-                Row::Spectate
+                Row::Browse
             ]
         );
-        assert!(form.help(2).contains("10.0.0.2"));
-        form.step(5, 1);
-        assert!(form.spectate);
+        assert!(form.help(3).contains("10.0.0.2"));
         let join = form.args(false);
         assert_eq!(join.server.as_deref(), Some("10.0.0.2"));
         assert_eq!(join.host, None);
@@ -2069,12 +2104,57 @@ mod tests {
         // The network's match is a row of its own, between hosting and the
         // code.
         assert_eq!(
-            form.row_list()[..4],
-            [Row::Host(2), Row::Host(6), Row::Lan(0), Row::Code]
+            form.row_list(),
+            [
+                Row::Home,
+                Row::Host(2),
+                Row::Host(6),
+                Row::Lan(0),
+                Row::Code,
+                Row::Name
+            ]
         );
         assert_eq!(form.args_lan(0).unwrap().server, Some(lan.to_string()));
-        assert!(form.help(2).contains("Player"));
-        assert!(form.row_list().len() <= ROWS);
+        assert!(form.help(3).contains("Player"));
+    }
+
+    #[test]
+    fn the_home_row_creates_or_joins_on_the_home_server() {
+        let form = OnlineForm {
+            name: "P1".into(),
+            side: Some(1),
+            spectate: true,
+            ..Default::default()
+        };
+        let home = form.args_home();
+        assert_eq!(home.server, Some(home_server()));
+        assert!(home.create);
+        assert_eq!(home.people, 6);
+        assert_eq!(home.match_name, "street");
+        assert_eq!((home.name.as_str(), home.side), ("P1", Some(1)));
+        assert!(!home.spectate);
+        assert_eq!(home.host, None);
+    }
+
+    #[test]
+    fn the_home_server_can_be_overridden() {
+        assert_eq!(HOME_SERVER, "5.78.146.111");
+        assert_eq!(
+            home_server_from(Some("127.0.0.1:7400".into())),
+            "127.0.0.1:7400"
+        );
+        assert_eq!(home_server_from(None), HOME_SERVER);
+        assert_eq!(home_server_from(Some(" ".into())), HOME_SERVER);
+    }
+
+    #[test]
+    fn the_home_row_reads_its_label_and_help() {
+        let form = OnlineForm::default();
+        assert_eq!(form.rows()[0], "Play on Jordan's server");
+        assert_eq!(
+            form.help(0),
+            "Join tonight's game on Jordan's server, or start it."
+        );
     }
 
     #[test]
