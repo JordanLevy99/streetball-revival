@@ -1,0 +1,21 @@
+# The match server: referees every game on its own copy of the disc and
+# writes each finished round to /var/lib/streetball/results.
+[Unit]
+Description=Streetball Revival match server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=streetball
+Group=streetball
+ExecStart=/srv/streetball/street-server --vol2 /srv/streetball/disc.iso --results /var/lib/streetball/results
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/streetball
+
+[Install]
+WantedBy=multi-user.target

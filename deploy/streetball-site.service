@@ -1,0 +1,23 @@
+# The history site: imports the server's result files into SQLite and
+# serves them on 127.0.0.1:3020, behind nginx at /streetball.
+[Unit]
+Description=Streetball Revival history site
+After=network-online.target streetball-server.service
+Wants=network-online.target
+
+[Service]
+User=streetball
+Group=streetball
+EnvironmentFile=/etc/streetball/site.env
+WorkingDirectory=/srv/streetball/web
+ExecStart=/srv/streetball/node/bin/node --disable-warning=ExperimentalWarning src/main.ts
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/streetball
+
+[Install]
+WantedBy=multi-user.target
