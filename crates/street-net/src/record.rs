@@ -1,6 +1,8 @@
-//! A finished round, as the server records it: the match's line-up and
-//! rules, the score, each character's and each side's stats, and each
-//! person's, from the [`Ledger`] that followed their pads.
+//! A finished round, as the server records it the tick it is won: the
+//! match's line-up and rules, the score, each character's and each side's
+//! stats, and each person's, from the [`Ledger`] that followed their pads.
+//! The won game's replay that follows holds the world, so none of it
+//! changes after.
 
 use std::net::SocketAddr;
 
@@ -17,7 +19,7 @@ pub struct GameRecord {
     pub match_name: String,
     /// The round: 0 for the first game, one more for each rematch.
     pub round: u32,
-    /// The network's ticks the round ran.
+    /// The network's ticks the round ran, to the tick it was won.
     pub ticks: u64,
     /// The court's id.
     pub court: String,
@@ -59,14 +61,14 @@ pub struct SideLine {
 pub struct PersonLine {
     pub name: String,
     pub side: u8,
-    /// Still in their seat when the round ended.
+    /// Still in their seat the tick the round was won.
     pub seated_at_end: bool,
     pub stats: Line,
 }
 
 /// The record of round `round` of `match_name`, played from `setup` to
 /// `state`, its people's stats in `ledger`, and `seated_now` in their seats
-/// at the end; `None` while the game is not over.
+/// now; `None` while the game is not over.
 pub fn game_record(
     match_name: &str,
     round: u32,

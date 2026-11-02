@@ -171,7 +171,7 @@ pub enum ServerEvent {
         addr: SocketAddr,
         reasons: Vec<String>,
     },
-    /// A round ended: its won game's replay has played.
+    /// A round was won: its record, as of the tick it was won.
     Finished {
         name: String,
         record: Box<GameRecord>,
@@ -252,6 +252,10 @@ pub struct Host {
     empty_since: Option<Duration>,
     /// Who did what this round.
     ledger: Ledger,
+    /// This round's record is made.
+    recorded: bool,
+    /// The record made this update, for [`Server::run`] to report.
+    finished: Option<GameRecord>,
 }
 
 impl Host {
@@ -283,6 +287,8 @@ impl Host {
             over_at: None,
             empty_since: None,
             ledger: Ledger::default(),
+            recorded: false,
+            finished: None,
         })
     }
 
@@ -438,6 +444,19 @@ impl Host {
             |i| state.seat_of(i),
             &seated(&self.remotes, &state.seats),
         );
+        // The round's record, once, the tick it is won: replays hold the
+        // world, so its score and stats are final.
+        if !self.recorded && matches!(self.state.world.phase, Phase::Over { .. }) {
+            self.recorded = true;
+            self.finished = game_record(
+                &self.name,
+                self.round,
+                &self.setup,
+                &self.state,
+                &self.ledger,
+                &self.seated(),
+            );
+        }
         self.history.push_back(frame);
         self.sums.push_back(self.state.checksum());
         while self.history.len() > history {
@@ -994,6 +1013,8 @@ impl Server {
             host.last = [None; MAX_SEATS];
             host.over_at = None;
             host.ledger = Ledger::default();
+            host.recorded = false;
+            host.finished = None;
             host.lobby_dirty = true;
             for r in &mut host.remotes {
                 r.ready = false;
@@ -1038,23 +1059,6 @@ impl Server {
         if matches!(host.state.world.phase, Phase::Over { .. })
             && !host.state.replays.manager.holding()
         {
-            // The round's record, once, as its end begins.
-            if host.over_at.is_none() {
-                let seated = host.seated();
-                if let Some(record) = game_record(
-                    name,
-                    host.round,
-                    &host.setup,
-                    &host.state,
-                    &host.ledger,
-                    &seated,
-                ) {
-                    self.events.push(ServerEvent::Finished {
-                        name: name.to_string(),
-                        record: Box::new(record),
-                    });
-                }
-            }
             let since = *host.over_at.get_or_insert(now);
             if now.saturating_sub(since) > self.cfg.linger {
                 self.close(name);
@@ -1138,6 +1142,12 @@ impl Server {
             // Too far behind real time: let the clock go.
             host.ticks_run = host.ticks_run.max(due.saturating_sub(MAX_CATCH_UP + grace));
             host.owed = due - host.ticks_run;
+        }
+        if let Some(record) = host.finished.take() {
+            self.events.push(ServerEvent::Finished {
+                name: name.to_string(),
+                record: Box::new(record),
+            });
         }
 
         let addrs: Vec<SocketAddr> = host.remotes.iter().map(|r| r.addr).collect();
@@ -1501,14 +1511,11 @@ mod validation_tests {
         }
     }
 
-    #[test]
-    fn a_won_round_is_recorded_once_after_its_replay() {
+    /// End "park" as [`win`] does, its won replay asked for
+    /// (`FUN_003248d8`) and holding.
+    fn win_with_replay(server: &mut Server) {
         use street_sim::replay::{Gates, INSTANT_SPEED, WON_DELAY, mode};
-        let network = MemoryNetwork::new(Conditions::default(), 1);
-        let mut server = park(&network);
-        let mut now = Duration::ZERO;
-        let mut events = talk(&mut server, &mut now, 2000);
-        win(&mut server);
+        win(server);
         server
             .matches
             .get_mut("park")
@@ -1517,9 +1524,26 @@ mod validation_tests {
             .replays
             .manager
             .request(INSTANT_SPEED, 120, WON_DELAY, mode::SHOT, Gates::default());
+    }
+
+    fn holding(server: &Server) -> bool {
+        server.host("park").unwrap().state.replays.manager.holding()
+    }
+
+    #[test]
+    fn a_won_round_is_recorded_once_when_won() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        let mut events = talk(&mut server, &mut now, 2000);
+        assert!(records(&events).is_empty(), "{events:?}");
+        win_with_replay(&mut server);
         events.extend(talk(&mut server, &mut now, 100));
-        assert!(records(&events).is_empty(), "recorded during the replay");
+        assert!(holding(&server));
+        assert_eq!(records(&events).len(), 1, "not recorded when won");
+        // Not again once the replay has played, nor while the match lingers.
         events.extend(talk(&mut server, &mut now, 15_000));
+        assert!(!holding(&server));
         let records = records(&events);
         assert_eq!(records.len(), 1, "{events:?}");
         let record = records[0];
@@ -1531,6 +1555,51 @@ mod validation_tests {
         assert_eq!(record.people[0].side, 0);
         assert!(record.people[0].seated_at_end);
         assert_credited_in_full(record);
+    }
+
+    #[test]
+    fn a_rematch_voted_during_the_win_replay_still_records_the_round() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        let mut events = talk(&mut server, &mut now, 2000);
+        win_with_replay(&mut server);
+        events.extend(talk(&mut server, &mut now, 100));
+        assert!(holding(&server));
+        server.handle(addr(5000), Message::Rematch { round: 0 });
+        events.extend(talk(&mut server, &mut now, 100));
+        assert_eq!(server.host("park").unwrap().round, 1, "no rematch");
+        let records = records(&events);
+        assert_eq!(records.len(), 1, "{events:?}");
+        assert_eq!((records[0].round, records[0].score), (0, [21, 17]));
+    }
+
+    #[test]
+    fn a_won_game_left_during_its_replay_is_still_recorded() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        let mut events = talk(&mut server, &mut now, 2000);
+        win_with_replay(&mut server);
+        events.extend(talk(&mut server, &mut now, 100));
+        server.drop_remote("park", addr(5000), false);
+        // The match closes empty while the replay still holds.
+        let mut held = false;
+        while server.host("park").is_some() {
+            held = holding(&server);
+            events.extend(talk(&mut server, &mut now, 16));
+        }
+        assert!(held, "the replay ended before the match closed");
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::Closed { name } if name == "park"))
+        );
+        let records = records(&events);
+        assert_eq!(records.len(), 1, "{events:?}");
+        assert_eq!((records[0].round, records[0].score), (0, [21, 17]));
+        assert_eq!(records[0].people[0].name, "Tester");
+        assert!(records[0].people[0].seated_at_end, "seated when it was won");
     }
 
     #[test]
