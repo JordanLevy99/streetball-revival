@@ -454,7 +454,8 @@ fn parse_args_from(argv: impl IntoIterator<Item = String>) -> Result<Args, Strin
 }
 
 /// `--home`: what the Online page's first row does, keeping the name, side
-/// and the rest given around it.
+/// and the rest given around it. It leaves `spectate` alone on purpose:
+/// `--watch --home` watches, so Watch stays on the command line.
 fn go_home(o: &mut online::OnlineArgs) {
     let home = online::OnlineForm::default().args_home();
     o.server = home.server;

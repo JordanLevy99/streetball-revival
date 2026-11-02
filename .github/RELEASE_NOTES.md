@@ -18,7 +18,7 @@ Open **Assets** at the bottom of this page and pick your file:
 ## What you need
 
 - A disc image (`.iso`) of the original game: the **USA PlayStation 2 release, serial SLUS-20651** (other regions won't work). To make one, put your disc in a PC DVD drive and save it as an `.iso` with any disc-imaging program.
-- A graphics card that supports DirectX 12 or Vulkan (most made since about 2015).
+- A graphics card that supports DirectX 12 or Vulkan (Metal on a Mac). Most made since about 2015 do.
 - Optional: a controller. PlayStation, Xbox and most other pads work and can be plugged in at any time; the keyboard works too.
 
 ## Install and play
@@ -26,11 +26,16 @@ Open **Assets** at the bottom of this page and pick your file:
 1. **Open `StreetballRevival-…-windows.exe`** (put it on your desktop or anywhere you like first).
    - If Windows says *"Windows protected your PC"*, click **More info**, then **Run anyway**. This free project's files aren't signed, so Windows doesn't know them yet.
    - Using a zip instead? Unzip it and open **`StreetballRevival.exe`** at the top of the `Streetball Revival` folder (Linux: `./StreetballRevival`).
-   - On a Mac: unzip `streetball-revival-…-macos.zip` and open **Streetball Revival**. macOS blocks apps from unidentified developers the first time. Right-click Streetball Revival and choose Open, then Open again. (Or: System Settings → Privacy & Security → Open Anyway.) On macOS 15 or later, right-click → Open no longer offers Open: try to open it once, press Done, then go to System Settings → Privacy & Security and press Open Anyway.
 2. Press **Browse** and pick your `.iso`, or drag it onto the window. The launcher checks it is the right release and remembers it.
 3. Press **Play**.
 
 The first Play takes a few seconds longer: the one-file download unpacks the game into `%LOCALAPPDATA%\Streetball Revival`, and the first launch can show only sky while your PC prepares the graphics. Later launches start faster.
+
+**On a Mac:**
+
+1. Unzip `streetball-revival-…-macos.zip` and open **Streetball Revival**.
+2. macOS blocks apps from unidentified developers the first time. Right-click Streetball Revival and choose Open, then Open again. (Or: System Settings → Privacy & Security → Open Anyway.) On macOS 15 or later, right-click → Open no longer offers Open: try to open it once, press Done, then go to System Settings → Privacy & Security and press Open Anyway. macOS then asks you to confirm, and may ask for your password.
+3. Press **Browse** and pick your `.iso`, then press **Play**. If macOS asks to let the game use your Documents folder, allow it: your save lives there.
 
 ## Controls
 
@@ -57,15 +62,16 @@ The first Play takes a few seconds longer: the one-file download unpacks the gam
 
 On the Main Menu press **Select** (**P** on the keyboard) for **Online**.
 
-1. One person picks **Host 1 vs 1** or **Host 3 vs 3** and sends friends the code shown in the lobby (like `7QK3-M2X`). The computer plays any empty seat.
-2. Friends on the same network see **Join *name***; anyone else picks **Join With Code**.
-3. Everyone needs their own disc image of the same USA release.
+1. Everyone picks **Play on Jordan's server**. The first one in picks the court and the rules; everyone else lands in that lobby. Each side's first person picks its team.
+2. Everyone needs their own disc image of the same USA release.
+
+**Playing without Jordan's server:** one person picks **Host 1 vs 1** or **Host 3 vs 3** and sends friends the code shown in the lobby (like `7QK3-M2X`). The computer plays any empty seat. Friends on the same network see **Join *name***; anyone else picks **Join With Code**.
 
 If Windows asks to let `street-game.exe` use the network, tick **Private** and **Public** and press **Allow**. If friends can't connect, [HOW TO PLAY ONLINE](https://github.com/luckvj/streetball-revival/blob/main/docs/PLAYING.md) covers routers, UDP port 7375 and the VPN fallback.
 
 ## Your save
 
-Progress and the launcher's settings are kept in **`Documents\Streetball Revival`** (`street_save.dat`, `launcher.json`). Back that folder up to keep your progress; unzipping a newer release doesn't touch it.
+Progress and the launcher's settings are kept in **`Documents\Streetball Revival`** (`street_save.dat`, `launcher.json`); on a Mac, **`~/Documents/Streetball Revival`**. Back that folder up to keep your progress; unzipping a newer release doesn't touch it.
 
 ## Troubleshooting
 
