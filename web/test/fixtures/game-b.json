@@ -1,0 +1,301 @@
+{
+  "schema": 1,
+  "game": "streetball",
+  "id": "20261101T034210Z-park-r1",
+  "played_at": "2026-11-01T03:42:10Z",
+  "duration_s": 287.15,
+  "server_match": "park",
+  "round": 1,
+  "court": {
+    "id": "PIER",
+    "name": null
+  },
+  "teams": [
+    {
+      "id": 3,
+      "name": "Harbor Hawks"
+    },
+    {
+      "id": 12,
+      "name": null
+    }
+  ],
+  "rules": {
+    "goal": "Points(21)",
+    "win_by": 2,
+    "debug": "Rules { goal: Points(21), win_by: 2, shot_clock: None, scoring: Streetball, dunks_only: false, tricks: true, gamebreakers: true, gamebreakers_score: true }"
+  },
+  "score": [
+    14,
+    21
+  ],
+  "winner": 1,
+  "people": [
+    {
+      "name": "Jo",
+      "side": 0,
+      "seated_at_end": true,
+      "stats": {
+        "points": 6,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 2,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 3,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 5,
+        "trick_points": 400,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "name": "Max",
+      "side": 0,
+      "seated_at_end": false,
+      "stats": {
+        "points": 2,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 1,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 2,
+        "trick_points": 200,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "name": "Lee",
+      "side": 1,
+      "seated_at_end": true,
+      "stats": {
+        "points": 21,
+        "dunks": 4,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 6,
+        "steals": 3,
+        "blocks": 0,
+        "field_goals": 10,
+        "threes": 1,
+        "three_attempts": 2,
+        "attempts": 14,
+        "trick_points": 3100,
+        "level1_gamebreakers": 1,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    }
+  ],
+  "computer": [
+    {
+      "side": 0,
+      "stats": {
+        "points": 6,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 1,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 3,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 5,
+        "trick_points": 400,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "side": 1,
+      "stats": {
+        "points": 0,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    }
+  ],
+  "characters": [
+    {
+      "actor": 0,
+      "side": 0,
+      "record": 41,
+      "name": "Ada Reyes",
+      "stats": {
+        "points": 14,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "actor": 1,
+      "side": 1,
+      "record": 44,
+      "name": "Cy Okafor",
+      "stats": {
+        "points": 21,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    }
+  ],
+  "sides": [
+    {
+      "side": 0,
+      "score": 14,
+      "stats": {
+        "points": 14,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 3,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 7,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 12,
+        "trick_points": 1000,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      },
+      "side_stats": {
+        "meter_fills": 1,
+        "meter_drops": 0,
+        "meter_fills_pocketed": 0,
+        "meter_drops_pocketed": 0,
+        "biggest_lead": 0,
+        "raw": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "side": 1,
+      "score": 21,
+      "stats": {
+        "points": 21,
+        "dunks": 4,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 6,
+        "steals": 3,
+        "blocks": 0,
+        "field_goals": 10,
+        "threes": 1,
+        "three_attempts": 2,
+        "attempts": 14,
+        "trick_points": 3100,
+        "level1_gamebreakers": 1,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      },
+      "side_stats": {
+        "meter_fills": 2,
+        "meter_drops": 0,
+        "meter_fills_pocketed": 0,
+        "meter_drops_pocketed": 1,
+        "biggest_lead": 9,
+        "raw": [
+          0,
+          2,
+          0,
+          0,
+          1,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}
