@@ -201,8 +201,10 @@ function _notFound(deps: AppDeps, c: Context): Response | Promise<Response> {
   return _render(deps, c, messagePage(deps.config.basePath, 'Not found', text), 404);
 }
 
+/** A sign-in error page, with a link to try again. */
 function _signInFailed(deps: AppDeps, c: Context, status: 400 | 502, heading: string, text: string): Response | Promise<Response> {
-  return _render(deps, c, messagePage(deps.config.basePath, heading, text), status);
+  const again = { path: '/auth/login', label: 'Sign in again' };
+  return _render(deps, c, messagePage(deps.config.basePath, heading, text, again), status);
 }
 
 function _forbidden(deps: AppDeps): Page {

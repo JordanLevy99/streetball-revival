@@ -154,6 +154,18 @@ describe('pages', () => {
     expect(body).toContain('2026-11-01 03:04 UTC');
   });
 
+  it('an_empty_site_says_no_games_yet_once_and_has_no_recent_section', async () => {
+    db.close();
+    db = openDb(':memory:');
+    const res = await get(`${BASE}/`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(text(body).match(/No games yet/g)).toHaveLength(1);
+    expect(body).toContain(`href="${BASE}/play"`);
+    expect(body).not.toContain('id="recent"');
+    expect(body).not.toContain('Recent games');
+  });
+
   it('the_bare_base_path_also_serves_home', async () => {
     expect((await get(BASE)).status).toBe(200);
   });
@@ -195,6 +207,13 @@ describe('pages', () => {
     expect(body).toContain('<option value="name:lee" selected>');
     expect(body).toContain(`href="${BASE}/games/${GAME_A_ID}"`);
     expect(body).toContain(`href="${BASE}/games/${GAME_B_ID}"`);
+  });
+
+  it('head_to_head_labels_each_total_as_wins', async () => {
+    importVariant(() => {});
+    const body = await (await get(`${BASE}/h2h?a=name%3Ajo&b=name%3Alee`)).text();
+    expect(body).toContain('<li><b>2 wins</b><span>Jo</span></li>');
+    expect(body).toContain('<li><b>1 win</b><span>Lee</span></li>');
   });
 
   it('head_to_head_without_a_choice_shows_just_the_form', async () => {
@@ -242,11 +261,45 @@ describe('pages', () => {
   });
 });
 
+describe('blank names', () => {
+  const BLANK = playerPath('name:');
+
+  beforeEach(() => {
+    importVariant((file) => {
+      (file.people as { name: string }[])[0]!.name = '';
+    });
+  });
+
+  it('a_blank_name_shows_as_no_name_and_never_as_an_empty_link', async () => {
+    const pages = [`${BASE}/`, BLANK, `${BASE}/games/20261101T050000Z-park-r3`, `${BASE}/h2h?a=name%3A&b=name%3Alee`];
+    for (const path of pages) {
+      const res = await get(path);
+      expect(res.status, path).toBe(200);
+      const body = await res.text();
+      expect(body, path).toContain('(no name)');
+      expect(body, path).not.toMatch(/<a [^>]*><\/a>/);
+    }
+  });
+
+  it('the_player_page_titles_a_blank_name_as_no_name', async () => {
+    const body = await (await get(BLANK)).text();
+    expect(body).toContain('<title>(no name) · Streetball</title>');
+    expect(body).toMatch(/<h1>\(no name\)<\/h1>/);
+    expect(text(body)).toContain('Compare (no name) with someone');
+  });
+
+  it('head_to_head_offers_and_totals_a_blank_name_as_no_name', async () => {
+    const body = await (await get(`${BASE}/h2h?a=name%3A&b=name%3Alee`)).text();
+    expect(body).toContain('<option value="name:" selected>(no name)</option>');
+    expect(body).toContain('<span>(no name)</span>');
+  });
+});
+
 describe('base path', () => {
   it('every_link_and_form_stays_under_the_base_path', async () => {
     const sid = signIn();
     const paths = [`${BASE}/`, `${BASE}/players/name:jo`, `${BASE}/games/${GAME_A_ID}`, `${BASE}/play`, `${BASE}/me`,
-      `${BASE}/h2h?a=name:jo&b=name:lee`, `${BASE}/games/nope`];
+      `${BASE}/h2h?a=name:jo&b=name:lee`, `${BASE}/games/nope`, `${BASE}/auth/callback?error=access_denied`];
     for (const path of paths) {
       const body = await (await get(path, { sid })).text();
       const found = links(body);
@@ -382,6 +435,18 @@ describe('sign-in', () => {
       expect(res.status).toBe(502);
       expect(await res.text()).toContain('Discord');
       expect(cookie(res, 'sid')).toBeUndefined();
+    }
+  });
+
+  it('every_sign_in_error_page_offers_to_sign_in_again', async () => {
+    const again = `<a href="${BASE}/auth/login">Sign in again</a>`;
+    const cancelled = await get(`${BASE}/auth/callback?error=access_denied&state=s`, { cookie: 'oauth_state=s' });
+    const stale = await get(`${BASE}/auth/callback?code=x&state=wrong`, { cookie: 'oauth_state=s' });
+    fetchFn = unreachableFetch;
+    const down = await get(`${BASE}/auth/callback?code=x&state=s`, { cookie: 'oauth_state=s' });
+    for (const [res, status] of [[cancelled, 400], [stale, 400], [down, 502]] as const) {
+      expect(res.status).toBe(status);
+      expect(await res.text(), String(status)).toContain(again);
     }
   });
 

@@ -64,27 +64,29 @@ const RELEASE_NOTICES: Record<string, string> = {
 
 // ---------------------------------------------------------------------- pages
 
-/** Standings, then the most recent games. */
+/** Standings, then the most recent games (left out until there are some). */
 export function homePage(base: string, rows: StandingRow[], recent: GameLogRow[]): Page {
   const standings = rows.length === 0
     ? html`<p>No games yet. Games played on Jordan's server show up here. <a href="${base}/play">How to play</a></p>`
     : _standingsTable(base, rows);
+  const games = recent.length === 0 ? '' : html`<h2 id="recent">Recent games</h2>
+${_gamesTable(base, recent, false)}`;
   return {
     title: 'Streetball',
     nav: 'standings',
     body: html`<h1>Standings</h1>
 ${standings}
-<h2 id="recent">Recent games</h2>
-${_gamesTable(base, recent, false)}`,
+${games}`,
   };
 }
 
 /** One player: who they are, their record, averages and every game. */
 export function playerPage(base: string, p: PlayerPage): Page {
   const r = p.record;
+  const name = _shown(p.displayName);
   return {
-    title: p.displayName,
-    body: html`<h1>${_avatar(p.key, p.avatar)}${p.displayName}</h1>
+    title: name,
+    body: html`<h1>${_avatar(p.key, p.avatar)}${name}</h1>
 ${_claimLine(base, p)}
 <ul class="facts">
 <li><b>${r.wins}–${r.losses}</b><span>Won–lost</span></li>
@@ -96,7 +98,7 @@ ${_claimLine(base, p)}
 ${_statTable('', [{ label: html`Per game`, stats: p.averages }], DEFAULT_STATS, 1)}
 <h2>Games</h2>
 ${_gamesTable(base, p.log, true)}
-<p><a href="${base}/h2h?a=${encodeURIComponent(p.key)}">Compare ${p.displayName} with someone</a></p>`,
+<p><a href="${base}/h2h?a=${encodeURIComponent(p.key)}">Compare ${name} with someone</a></p>`,
   };
 }
 
@@ -181,12 +183,16 @@ ${_claimedNames(base, v)}
   };
 }
 
-/** A plain page with a heading, one line of text and a way home: errors and not-found. */
-export function messagePage(base: string, heading: string, text: string): Page {
+/** A link from a message page to a path under the base, e.g. `{ path: '/auth/login', label: 'Sign in again' }`. */
+export type NextStep = { path: string; label: string };
+
+/** A plain page with a heading, one line of text, an optional next step and a way home: errors and not-found. */
+export function messagePage(base: string, heading: string, text: string, next?: NextStep): Page {
   return {
     title: heading,
     body: html`<h1>${heading}</h1>
 <p>${text}</p>
+${next === undefined ? '' : html`<p><a href="${base}${next.path}">${next.label}</a></p>`}
 <p><a href="${base}/">Back to the standings</a></p>`,
   };
 }
@@ -233,7 +239,12 @@ function _score(g: GameSummary, side: number): number {
 }
 
 function _playerLink(base: string, r: { key: string; displayName: string; avatar?: string }): Markup {
-  return html`<a href="${base}/players/${encodeURIComponent(r.key)}">${_avatar(r.key, r.avatar)}${r.displayName}</a>`;
+  return html`<a href="${base}/players/${encodeURIComponent(r.key)}">${_avatar(r.key, r.avatar)}${_shown(r.displayName)}</a>`;
+}
+
+/** A person's name as the page shows it: `(no name)` for one that's blank. */
+function _shown(name: string): string {
+  return name.trim() === '' ? '(no name)' : name;
 }
 
 function _gameHref(base: string, id: string): string {
@@ -253,23 +264,27 @@ function _claimLine(base: string, p: PlayerPage): Markup {
 
 function _options(players: StandingRow[], selected: string): Markup {
   const choose = html`<option value=""${selected === '' ? html` selected` : ''}>Choose…</option>`;
-  return html`${choose}${players.map((p) => html`<option value="${p.key}"${p.key === selected ? html` selected` : ''}>${p.displayName}</option>`)}`;
+  return html`${choose}${players.map((p) => html`<option value="${p.key}"${p.key === selected ? html` selected` : ''}>${_shown(p.displayName)}</option>`)}`;
 }
 
 /** The record and games between the two picked players, or a nudge to pick. */
 function _meeting(base: string, v: HeadToHeadView): Markup {
   if (v.a !== '' && v.a === v.b) return html`<p class="notice">Pick two different players.</p>`;
   if (v.result === null) return html`<p class="muted">Pick two players to see how they've done against each other.</p>`;
-  const name = (key: string) => v.players.find((p) => p.key === key)?.displayName ?? key;
+  const name = (key: string) => _shown(v.players.find((p) => p.key === key)?.displayName ?? key);
   const [a, b] = [name(v.a), name(v.b)];
   if (v.result.games.length === 0) return html`<p>${a} and ${b} haven't played against each other yet.</p>`;
   return html`<ul class="facts">
-<li><b>${v.result.aWins}</b><span>${a}</span></li>
-<li><b>${v.result.bWins}</b><span>${b}</span></li>
+<li><b>${_wins(v.result.aWins)}</b><span>${a}</span></li>
+<li><b>${_wins(v.result.bWins)}</b><span>${b}</span></li>
 </ul>
 <h2>Games</h2>
 <p class="muted">Won and lost are from ${a}'s side.</p>
 ${_gamesTable(base, v.result.games, true)}`;
+}
+
+function _wins(count: number): string {
+  return count === 1 ? '1 win' : `${count} wins`;
 }
 
 function _sideHeading(g: GameSummary, side: number): Markup {
@@ -284,7 +299,7 @@ function _sideBox(base: string, g: GamePage, side: number, canClaim: boolean): M
 
 function _peopleRows(base: string, g: GamePage, side: number, canClaim: boolean): StatRow[] {
   const people = g.people.filter((p) => p.side === side).map((p) => ({
-    label: html`<a href="${base}/players/${encodeURIComponent(p.key)}">${p.displayName}</a>${
+    label: html`<a href="${base}/players/${encodeURIComponent(p.key)}">${_shown(p.displayName)}</a>${
       p.outcome === 'left' ? html`<span class="tag">left early</span>` : ''}${
       canClaim && !p.claimed ? _seatClaim(base, g.meta.id, p.slot) : ''}`,
     stats: _withDefaults(p.stats),
