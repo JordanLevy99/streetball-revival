@@ -18,13 +18,19 @@
 //!
 //! ```text
 //! street-server --vol2 <iso> [--port 7375] [--bind 0.0.0.0] [--max-matches 64]
-//!               [--roster-db <dir>]... [--trust-roster-mods]
+//!               [--roster-db <dir>]... [--trust-roster-mods] [--results <dir>]
 //! ```
+//!
+//! With `--results`, each round is written to that folder as one JSON file
+//! the moment it is won ([`results`]).
+
+mod results;
 
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use street_net::{DEFAULT_PORT, Disc, Server, ServerConfig, ServerEvent, UdpTransport};
+use results::Names;
+use street_net::{DEFAULT_PORT, Disc, GameRecord, Server, ServerConfig, ServerEvent, UdpTransport};
 
 const USAGE: &str = "\
 usage: street-server --vol2 ISO [options]
@@ -38,6 +44,7 @@ usage: street-server --vol2 ISO [options]
                       folder holding xdbplyr.adf); repeat for more. Rosters
                       built on any other mod are refused.
   --trust-roster-mods accept rosters built on mods this server lacks
+  --results DIR       write each finished round to DIR as a JSON file
   --help";
 
 /// Why the server won't host without the disc.
@@ -57,6 +64,8 @@ struct Options {
     vol2: Option<std::path::PathBuf>,
     roster_dbs: Vec<std::path::PathBuf>,
     trust_roster_mods: bool,
+    /// Where each finished round's result file goes (`--results`).
+    results: Option<std::path::PathBuf>,
 }
 
 fn parse(args: &[String]) -> Result<Options, String> {
@@ -67,6 +76,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
         vol2: None,
         roster_dbs: Vec::new(),
         trust_roster_mods: false,
+        results: None,
     };
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -97,6 +107,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
             "--max-matches" => o.max_matches = number(value)? as usize,
             "--vol2" => o.vol2 = Some(value.into()),
             "--roster-db" => o.roster_dbs.push(value.into()),
+            "--results" => o.results = Some(value.into()),
             _ => return Err(format!("unknown option {flag}")),
         }
     }
@@ -145,6 +156,13 @@ fn describe(e: &ServerEvent) -> String {
             addr,
             reasons,
         } => format!("{addr} refused for {name:?}: {}", reasons.join("; ")),
+        ServerEvent::Finished { name, record } => {
+            let [home, away] = record.score;
+            format!(
+                "match {name:?} round {} finished {home}-{away}",
+                record.round
+            )
+        }
     }
 }
 
@@ -192,6 +210,34 @@ fn known(
     })
 }
 
+/// Where the result files go, with the disc's names for them; `None`
+/// without `--results`. A folder that can't be made is logged, not fatal:
+/// each write that fails then says so.
+fn results_dir(o: &Options, disc: &std::path::Path) -> Option<(std::path::PathBuf, Names)> {
+    let dir = o.results.clone()?;
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("results: could not make {}: {e}", dir.display());
+    }
+    let names = Names::from_disc(disc).unwrap_or_else(|e| {
+        eprintln!("results: no names from the disc ({e}); they are written as null");
+        Names::empty()
+    });
+    println!("writing each finished round to {}", dir.display());
+    Some((dir, names))
+}
+
+/// Writes a finished round's result file, logging a failure and carrying on.
+fn record_round(clock: Instant, (dir, names): &(std::path::PathBuf, Names), record: &GameRecord) {
+    let played_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let file = results::file_name(record, played_at);
+    let value = results::to_json(record, names, played_at);
+    if let Err(e) = results::write_atomic(dir, &file, &value) {
+        log(clock, &format!("results: could not write {file}: {e}"));
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let o = match parse(&args) {
@@ -228,6 +274,7 @@ fn main() -> ExitCode {
         }
     };
     let clock = Instant::now();
+    let results = results_dir(&o, &path);
     let rosters = match known(&o, &disc, &original) {
         Ok(k) => k,
         Err(e) => {
@@ -260,6 +307,11 @@ fn main() -> ExitCode {
     let mut server = Server::new(Box::new(transport), cfg, std::sync::Arc::new(disc));
     loop {
         for e in server.update(clock.elapsed()) {
+            // Written before the round's log line, so the file is there
+            // for whoever waits on it.
+            if let (ServerEvent::Finished { record, .. }, Some(results)) = (&e, &results) {
+                record_round(clock, results, record);
+            }
             log(clock, &describe(&e));
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -280,6 +332,15 @@ mod tests {
         assert_eq!(o.port, DEFAULT_PORT);
         assert_eq!(o.bind, "0.0.0.0");
         assert_eq!(o.vol2, None);
+        assert_eq!(o.results, None);
+    }
+
+    #[test]
+    fn results_name_a_directory() {
+        let o = parse(&args("--vol2 disc.iso --results rounds")).unwrap();
+        assert_eq!(o.results, Some("rounds".into()));
+        assert!(parse(&args("--results")).is_err());
+        assert!(USAGE.contains("--results DIR"));
     }
 
     #[test]

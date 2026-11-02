@@ -128,10 +128,13 @@ them (the **result file**), accounts on the site, and our client build.
 ServerEvent::Finished { name: String, record: GameRecord }
 ```
 
-pushed once per round, at the moment the server first observes the round is
-over and its winning replay has played. That is the first time
-`host.over_at.get_or_insert(now)` sets the value (`over_at` was `None`). That
-branch runs once per round (a rematch resets `over_at` to `None`).
+pushed once per round, in the same update as the tick at which the round's
+phase first becomes over. The score and stats are already final then, because
+the win replay holds the world. A per-round `recorded` flag on the host, reset
+when a rematch restarts the round, keeps it to once. Recording at the win
+rather than after the replay means a rematch voted during the replay, or
+everyone leaving during it, cannot lose the round. `ticks` and
+`seated_at_end` therefore describe the moment the game was won.
 
 `GameRecord` is plain data built from state the server already holds:
 
@@ -139,6 +142,10 @@ branch runs once per round (a rematch resets `over_at` to `None`).
   ticks;
 - the setup: court id, the two team ids, the roster's database records, the
   seed (`MatchSetup`), and the rules (`world.rules`);
+- the match's own roster: its base (a roster mod's id, or none for the
+  disc's tables) and the lineup names the server checked at setup. Character
+  and team names come from it first, then from the disc, so edited rosters,
+  mods and created players are named as they were played;
 - final score (`world.score`) and winner (`Phase::Over { winner }`);
 - per person: the typed name (`Remote::names`), side, whether they were
   still seated at the end, and their **attributed stats** (below);
@@ -270,7 +277,7 @@ about basketball:
 - `name_claims (game, name_normalized, discord_id, claimed_at)`, unique on
   `(game, name_normalized)`
 - `games (id PK, game, played_at, duration_s, server_match, round, meta_json)`.
-  `game = 'streetball'`; `meta_json` holds court, teams, rules, seed.
+  `game = 'streetball'`; `meta_json` holds court, teams, rules, seed, roster base.
 - `participants (game_id, slot, side, display_name, name_normalized,
   is_computer, outcome ∈ {win, loss, left}, stats_json)`: one row per person
   plus one "computer" row per side that had computer-driven play;

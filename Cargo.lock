@@ -6432,6 +6432,7 @@ dependencies = [
 name = "street-server"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "street-assets",
  "street-net",
  "street-sim",
