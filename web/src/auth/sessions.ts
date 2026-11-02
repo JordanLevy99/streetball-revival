@@ -27,11 +27,14 @@ export function createSession(db: DatabaseSync, discordId: string, now: Date): s
   return sid;
 }
 
-/** The discord_id signed in as `sid`, or null if unknown or expired (an expired row is deleted). */
+/**
+ * The discord_id signed in as `sid`, or null if unknown or expired. An expired
+ * row, or one whose expiry can't be read, is deleted.
+ */
 export function sessionAccount(db: DatabaseSync, sid: string, now: Date): string | null {
   const row = db.prepare('SELECT discord_id, expires_at FROM sessions WHERE id = ?').get(sid);
   if (row === undefined) return null;
-  if (Date.parse(row.expires_at as string) <= now.getTime()) {
+  if (!(Date.parse(row.expires_at as string) > now.getTime())) {
     endSession(db, sid);
     return null;
   }

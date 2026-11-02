@@ -240,6 +240,13 @@ describe('sessions', () => {
     expect(db.prepare('SELECT COUNT(*) AS n FROM sessions').get()?.n).toBe(0);
   });
 
+  it('treats_an_unreadable_expiry_as_expired_and_deletes_the_row', () => {
+    const sid = createSession(db, JO.id, START);
+    db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run('garbage', sid);
+    expect(sessionAccount(db, sid, START)).toBeNull();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM sessions').get()?.n).toBe(0);
+  });
+
   it('returns_null_for_an_unknown_id_and_after_ending', () => {
     const sid = createSession(db, JO.id, START);
     expect(sessionAccount(db, 'not-a-session', START)).toBeNull();
