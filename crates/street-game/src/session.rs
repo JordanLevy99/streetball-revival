@@ -99,12 +99,35 @@ impl Session {
             .map_or(0, |d| d.as_secs());
         let japan = now + 9 * 3600;
         let (hour, minute, second) = (japan / 3600 % 24, japan / 60 % 60, japan % 60);
-        // `FUN_002f5578` seeds both generators with the one value.
-        let seed = street_sim::rng::boot_seed(hour as u8, minute as u8, second as u8);
+        Self::_clocked(street_sim::rng::boot_seed(
+            hour as u8,
+            minute as u8,
+            second as u8,
+        ))
+    }
+
+    /// A session the clock runs, from the boot's `seed`: `FUN_002f5578`
+    /// seeds both generators with the one value.
+    fn _clocked(seed: u32) -> Self {
         Self {
             rng: Rng::new(seed),
             libc: Libc::seeded(seed),
             began: Some(Instant::now()),
+        }
+    }
+
+    /// A match this game makes on a server: both generators from a fresh
+    /// seed. The boot's seed is the clock's second, so two games launched
+    /// together would build the same world, and the second could not tell
+    /// that the server's match is not the one it sent (`online.rs`,
+    /// `made_the_match`); it would act as the match's creator too. Every
+    /// machine plays the world the server keeps, so the seed is this
+    /// game's alone. A pinned session keeps its one stream.
+    pub fn reseed_for_server(&mut self) {
+        if self.began.is_some() {
+            let seed = _fresh_seed();
+            self.rng = Rng::new(seed);
+            self.libc = Libc::seeded(seed);
         }
     }
 
@@ -230,6 +253,19 @@ impl Session {
     }
 }
 
+/// A seed no other game draws: the standard library's per-process random
+/// keys (from the operating system), over the wall clock's nanoseconds.
+fn _fresh_seed() -> u32 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    hasher.write_u128(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
+    hasher.finish() as u32
+}
+
 /// Whether a person plays `side` in the match `setup` describes, as
 /// `setup::load_match` seats them.
 pub fn held(setup: &MatchSetup, side: usize) -> bool {
@@ -284,6 +320,22 @@ mod tests {
         let mut online = setup();
         online.online = true;
         assert!(held(&online, 0) && held(&online, 1));
+    }
+
+    #[test]
+    fn two_games_booted_in_one_second_make_different_matches_on_a_server() {
+        // The boot's seed is the clock's second: two games launched
+        // together start alike.
+        let (mut first, mut second) = (Session::_clocked(79_638), Session::_clocked(79_638));
+        assert_eq!(first.generator(), second.generator());
+        first.reseed_for_server();
+        second.reseed_for_server();
+        assert_ne!(first.generator(), second.generator());
+        assert_ne!(first.libc(), second.libc());
+        // A pinned session keeps its one stream.
+        let mut pinned = Session::pinned(2002);
+        pinned.reseed_for_server();
+        assert_eq!(pinned.generator(), Rng::new(2002));
     }
 
     /// The C library's generator on the values a live boot of the original

@@ -668,6 +668,11 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         .as_ref()
         .map(|o| online::Online::new(o, Some(&original), clips.sim.clone()))
         .transpose()?;
+    // A game that makes its match on a server builds it on a seed of its
+    // own, not the boot's second (`Session::reseed_for_server`).
+    if online.as_ref().is_some_and(online::Online::loads_first) {
+        generator.reseed_for_server();
+    }
     match_setup.online = online.is_some();
     let start = match &online {
         Some(o) if o.loads_first() => Screen::Loading,

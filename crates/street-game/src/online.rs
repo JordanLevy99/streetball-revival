@@ -1020,10 +1020,11 @@ fn start_from_menu(
     mut setup: ResMut<setup::MatchSetup>,
     mut message: ResMut<menu::Message>,
     mut next: ResMut<NextState<Screen>>,
-    (original, host_check, clips): (
+    (original, host_check, clips, session): (
         Option<Res<crate::roster::Original>>,
         Option<Res<crate::roster::HostCheck>>,
         Option<Res<crate::setup::GameClips>>,
+        Option<ResMut<crate::session::Session>>,
     ),
 ) {
     let Some(args) = menus.go_online.take() else {
@@ -1042,6 +1043,13 @@ fn start_from_menu(
     };
     match Online::new(&args, original.as_deref(), clips.sim.clone()) {
         Ok(online) => {
+            // Making the match: a seed of this game's own, not the boot's
+            // second (`Session::reseed_for_server`).
+            if online.loads_first()
+                && let Some(mut session) = session
+            {
+                session.reseed_for_server();
+            }
             next.set(if online.loads_first() {
                 Screen::Loading
             } else {
