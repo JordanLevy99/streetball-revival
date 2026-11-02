@@ -128,10 +128,13 @@ them (the **result file**), accounts on the site, and our client build.
 ServerEvent::Finished { name: String, record: GameRecord }
 ```
 
-pushed once per round, at the moment the server first observes the round is
-over and its winning replay has played. That is the first time
-`host.over_at.get_or_insert(now)` sets the value (`over_at` was `None`). That
-branch runs once per round (a rematch resets `over_at` to `None`).
+pushed once per round, in the same update as the tick at which the round's
+phase first becomes over. The score and stats are already final then, because
+the win replay holds the world. A per-round `recorded` flag on the host, reset
+when a rematch restarts the round, keeps it to once. Recording at the win
+rather than after the replay means a rematch voted during the replay, or
+everyone leaving during it, cannot lose the round. `ticks` and
+`seated_at_end` therefore describe the moment the game was won.
 
 `GameRecord` is plain data built from state the server already holds:
 
