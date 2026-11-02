@@ -68,11 +68,12 @@ Watch A Game (the computer plays both sides) and your created teams.
 PLAYING ONLINE (work in progress)
 ---------------------------------
 On the Main Menu press Select (P on the keyboard) for Online.
-- One person picks Host 1 vs 1 or Host 3 vs 3 and sends friends the code
-  shown in the lobby (like 7QK3-M2X).
-- Friends on the same network see "Join <name>"; anyone else picks
-  Join With Code.
+- Everyone picks Play on Jordan's server. The first one in picks the court
+  and the rules; everyone else lands in that lobby.
 - Everyone needs their own disc image of the same USA release.
+- Without Jordan's server: one person picks Host 1 vs 1 or Host 3 vs 3 and
+  sends friends the code shown in the lobby (like 7QK3-M2X). Friends on the
+  same network see "Join <name>"; anyone else picks Join With Code.
 - If Windows asks to let street-game.exe use the network, tick Private and
   Public and press Allow.
 "HOW TO PLAY ONLINE.md" in the docs folder covers routers, port 7375 and the

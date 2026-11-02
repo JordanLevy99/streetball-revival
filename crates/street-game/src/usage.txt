@@ -104,6 +104,8 @@ online (Options -> Adjust Screen -> Online does the same):
   --join        join the match on this server (host[:port]).
   --create      as --join, creating the match there (from this game's
                 options) if it has none by that name.
+  --home        as the Online page's Play on Jordan's server: --create on
+                Jordan's server (or $STREET_HOME_SERVER), three a side.
   --match       the match's name on the server. Default street.
   --name        your name in the lobby.
   --side        home, away or any (the host defaults to home).

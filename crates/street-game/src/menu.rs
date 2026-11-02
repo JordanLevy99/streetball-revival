@@ -3231,6 +3231,14 @@ fn navigate(
             menus.stack.pop();
         }
         (Page::Online, k) => match menus.online.row(k) {
+            crate::online::Row::Home => {
+                // Joins (or starts) the match on the home server; no server
+                // in this game.
+                menus.online.people = 6;
+                setup.seats.clear();
+                setup.demo = false;
+                menus.go_online = Some(menus.online.args_home());
+            }
             crate::online::Row::Host(people) => {
                 // Hosting opens the lobby at once: everyone joins first,
                 // then picks (`lobby.rs`).

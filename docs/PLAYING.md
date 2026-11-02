@@ -21,6 +21,16 @@ Then open it, press **Browse**, pick the `.iso` and press
 Main Menu, then **P** on the keyboard or **Select** on a controller → **Online**
 (the original's Main Menu has six rows and no online entry, so it is a button).
 
+**On Jordan's server (the easy way):**
+
+- Everyone picks **Play on Jordan's server**. There is no code to send.
+- The first one in picks the court and the rules; everyone else lands in that
+  lobby. Choose a side; each side's first person picks its team.
+
+## Playing without Jordan's server
+
+One person hosts and the others join.
+
 **Hosting (one person does this):**
 
 - Pick **Host 1 vs 1** to play one other person, or **Host 3 vs 3** for up to
