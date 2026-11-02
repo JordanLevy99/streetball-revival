@@ -37,11 +37,13 @@ use std::time::Duration;
 
 use street_sim::{Input, Phase};
 
+use crate::attribution::{Ledger, Seated};
 use crate::disc::Disc;
-use crate::game::{Frame, MAX_SEATS, Match};
+use crate::game::{Frame, MAX_SEATS, Match, Seat};
 use crate::protocol::{
     CloseReason, Join, MAX_DATAGRAM, MAX_RUN, MatchSetup, Message, Reassembly, Refusal, SeatEntry,
 };
+use crate::record::{GameRecord, game_record};
 use crate::transport::Transport;
 use crate::wire::DecodeError;
 
@@ -122,7 +124,7 @@ impl Default for ServerConfig {
 }
 
 /// Something that happened, for logs and tests.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ServerEvent {
     Created {
         name: String,
@@ -168,6 +170,11 @@ pub enum ServerEvent {
         name: String,
         addr: SocketAddr,
         reasons: Vec<String>,
+    },
+    /// A round ended: its won game's replay has played.
+    Finished {
+        name: String,
+        record: Box<GameRecord>,
     },
 }
 
@@ -243,6 +250,8 @@ pub struct Host {
     lobby_sent_at: Option<Duration>,
     over_at: Option<Duration>,
     empty_since: Option<Duration>,
+    /// Who did what this round.
+    ledger: Ledger,
 }
 
 impl Host {
@@ -273,6 +282,7 @@ impl Host {
             lobby_sent_at: None,
             over_at: None,
             empty_since: None,
+            ledger: Ledger::default(),
         })
     }
 
@@ -373,6 +383,11 @@ impl Host {
         assign_seats(&self.setup.seat_teams, &taken, join, per_side)
     }
 
+    /// Everyone in a seat now.
+    fn seated(&self) -> Vec<Seated<'_>> {
+        seated(&self.remotes, &self.state.seats)
+    }
+
     /// Every seated machine's pads for the next tick are in.
     fn pads_in(&self) -> bool {
         let t = self.state.tick();
@@ -412,7 +427,17 @@ impl Host {
             }
         }
         self.last = frame.seats;
+        let before = self.state.world.stats.players.clone();
         self.state.step(&frame);
+        // The step settled who drives whom this tick: credit by that.
+        let state = &self.state;
+        self.ledger.credit(
+            &before,
+            &state.world.stats.players,
+            |i| state.world.team_of(i),
+            |i| state.seat_of(i),
+            &seated(&self.remotes, &state.seats),
+        );
         self.history.push_back(frame);
         self.sums.push_back(self.state.checksum());
         while self.history.len() > history {
@@ -430,6 +455,21 @@ impl Host {
             }
         }
     }
+}
+
+/// Each of `remotes`' people, in their seats of `seats`.
+fn seated<'a>(remotes: &'a [Remote], seats: &[Seat; MAX_SEATS]) -> Vec<Seated<'a>> {
+    remotes
+        .iter()
+        .flat_map(|r| {
+            r.seats.iter().zip(&r.names).map(|(&seat, name)| Seated {
+                seat,
+                addr: r.addr,
+                name,
+                side: seats[usize::from(seat)].team,
+            })
+        })
+        .collect()
 }
 
 /// A server hosting any number of matches on one socket.
@@ -953,6 +993,7 @@ impl Server {
             host.sums_start = host.state.tick();
             host.last = [None; MAX_SEATS];
             host.over_at = None;
+            host.ledger = Ledger::default();
             host.lobby_dirty = true;
             for r in &mut host.remotes {
                 r.ready = false;
@@ -997,6 +1038,23 @@ impl Server {
         if matches!(host.state.world.phase, Phase::Over { .. })
             && !host.state.replays.manager.holding()
         {
+            // The round's record, once, as its end begins.
+            if host.over_at.is_none() {
+                let seated = host.seated();
+                if let Some(record) = game_record(
+                    name,
+                    host.round,
+                    &host.setup,
+                    &host.state,
+                    &host.ledger,
+                    &seated,
+                ) {
+                    self.events.push(ServerEvent::Finished {
+                        name: name.to_string(),
+                        record: Box::new(record),
+                    });
+                }
+            }
             let since = *host.over_at.get_or_insert(now);
             if now.saturating_sub(since) > self.cfg.linger {
                 self.close(name);
@@ -1368,6 +1426,194 @@ mod validation_tests {
         let host = server.host("park").unwrap();
         assert!(!host.state.replays.manager.holding());
         assert!(host.over_at.is_some());
+    }
+
+    /// A server with "park" made by one ready person ("Tester", home, at
+    /// port 5000).
+    fn park(network: &MemoryNetwork) -> Server {
+        let mut server = Server::new(
+            Box::new(network.endpoint(addr(7375))),
+            ServerConfig::default(),
+            stand_ins(),
+        );
+        server.join(
+            addr(5000),
+            join("park", Some(MatchSetup::standard(Default::default(), 1))),
+        );
+        server.matches.get_mut("park").unwrap().remotes[0].ready = true;
+        server
+    }
+
+    /// Run `server` for `ms` past `now`, everyone in it still talking; the
+    /// events.
+    fn talk(server: &mut Server, now: &mut Duration, ms: u64) -> Vec<ServerEvent> {
+        let mut events = Vec::new();
+        for _ in 0..ms / 16 {
+            *now += Duration::from_millis(16);
+            for host in server.matches.values_mut() {
+                for r in &mut host.remotes {
+                    r.heard_at = *now;
+                }
+            }
+            events.extend(server.update(*now));
+        }
+        events
+    }
+
+    /// End "park" won by home, 21-17.
+    fn win(server: &mut Server) {
+        let host = server.matches.get_mut("park").unwrap();
+        host.state.world.phase = Phase::Over { winner: 0 };
+        host.state.world.score = [21, 17];
+    }
+
+    fn records(events: &[ServerEvent]) -> Vec<&GameRecord> {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                ServerEvent::Finished { name, record } if name == "park" => Some(&**record),
+                ServerEvent::Finished { .. } => panic!("another match finished: {e:?}"),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// For each side and stat, its people and its computer together did
+    /// what its characters did.
+    fn assert_credited_in_full(record: &GameRecord) {
+        for side in 0..2u8 {
+            for stat in 0..street_sim::stats::ACTOR_STATS {
+                let played: i32 = record
+                    .characters
+                    .iter()
+                    .filter(|c| c.side == side)
+                    .map(|c| c.stats[stat])
+                    .sum();
+                let credited: i32 = record
+                    .people
+                    .iter()
+                    .filter(|p| p.side == side)
+                    .map(|p| p.stats[stat])
+                    .sum::<i32>()
+                    + record.computer[usize::from(side)][stat];
+                assert_eq!(credited, played, "side {side}, stat {stat}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_won_round_is_recorded_once_after_its_replay() {
+        use street_sim::replay::{Gates, INSTANT_SPEED, WON_DELAY, mode};
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        let mut events = talk(&mut server, &mut now, 2000);
+        win(&mut server);
+        server
+            .matches
+            .get_mut("park")
+            .unwrap()
+            .state
+            .replays
+            .manager
+            .request(INSTANT_SPEED, 120, WON_DELAY, mode::SHOT, Gates::default());
+        events.extend(talk(&mut server, &mut now, 100));
+        assert!(records(&events).is_empty(), "recorded during the replay");
+        events.extend(talk(&mut server, &mut now, 15_000));
+        let records = records(&events);
+        assert_eq!(records.len(), 1, "{events:?}");
+        let record = records[0];
+        assert_eq!(record.round, 0);
+        assert_eq!(record.score, [21, 17]);
+        assert_eq!(record.winner, 0);
+        assert_eq!(record.people.len(), 1);
+        assert_eq!(record.people[0].name, "Tester");
+        assert_eq!(record.people[0].side, 0);
+        assert!(record.people[0].seated_at_end);
+        assert_credited_in_full(record);
+    }
+
+    #[test]
+    fn a_rematch_records_its_own_round() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        // Long enough for the computer to score and rack up stats.
+        talk(&mut server, &mut now, 20_000);
+        win(&mut server);
+        let first = talk(&mut server, &mut now, 1000);
+        let first = records(&first);
+        assert_eq!(first.len(), 1);
+        let first = first[0];
+        let played: i32 = first.characters.iter().flat_map(|c| c.stats).sum();
+        assert!(played > 0, "round 0 changed no stats");
+        assert_credited_in_full(first);
+        // Everyone seated votes for a rematch, and takes the restart.
+        server.handle(addr(5000), Message::Rematch { round: 0 });
+        talk(&mut server, &mut now, 100);
+        assert_eq!(server.host("park").unwrap().round, 1);
+        server.handle(addr(5000), Message::RestartAck { round: 1 });
+        talk(&mut server, &mut now, 2000);
+        win(&mut server);
+        let second = talk(&mut server, &mut now, 1000);
+        let second = records(&second);
+        assert_eq!(second.len(), 1);
+        let second = second[0];
+        assert_eq!(second.round, 1);
+        // The ledger started over with the round: its credit is the new
+        // round's alone, not the first round's carried on.
+        assert_credited_in_full(second);
+        let credited = |r: &GameRecord| -> i32 {
+            r.people.iter().flat_map(|p| p.stats).sum::<i32>()
+                + r.computer.iter().flatten().sum::<i32>()
+        };
+        assert!(credited(second) < credited(first));
+        assert_eq!(second.people.len(), 1);
+        assert_eq!(second.people[0].name, "Tester");
+    }
+
+    #[test]
+    fn a_match_closed_before_its_end_records_nothing() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        let mut events = talk(&mut server, &mut now, 2000);
+        server.drop_remote("park", addr(5000), false);
+        events.extend(talk(&mut server, &mut now, 7000));
+        assert!(server.host("park").is_none());
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::Closed { name } if name == "park"))
+        );
+        assert!(records(&events).is_empty(), "{events:?}");
+    }
+
+    #[test]
+    fn people_who_left_are_recorded_as_not_seated() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut away = join("park", None);
+        away.players[0] = Joiner {
+            name: "Rookie".into(),
+            team: Some(1),
+        };
+        server.join(addr(5001), away);
+        server.matches.get_mut("park").unwrap().remotes[1].ready = true;
+        let mut now = Duration::ZERO;
+        talk(&mut server, &mut now, 2000);
+        server.drop_remote("park", addr(5001), false);
+        talk(&mut server, &mut now, 1000);
+        win(&mut server);
+        let events = talk(&mut server, &mut now, 1000);
+        let records = records(&events);
+        assert_eq!(records.len(), 1, "{events:?}");
+        let seated: Vec<(&str, u8, bool)> = records[0]
+            .people
+            .iter()
+            .map(|p| (p.name.as_str(), p.side, p.seated_at_end))
+            .collect();
+        assert_eq!(seated, [("Tester", 0, true), ("Rookie", 1, false)]);
     }
 
     #[test]

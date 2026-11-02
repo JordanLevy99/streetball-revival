@@ -129,6 +129,7 @@ pub mod disc;
 pub mod game;
 pub mod lan;
 pub mod protocol;
+pub mod record;
 pub mod roster;
 pub mod server;
 pub mod session;
@@ -142,6 +143,7 @@ pub use game::{Frame, MAX_SEATS, Match, Seat};
 pub use protocol::{
     CloseReason, Join, Joiner, MAGIC, MatchSetup, Message, Refusal, SeatEntry, VERSION,
 };
+pub use record::GameRecord;
 pub use roster::{DiscTables, Known, ModTables, RosterError};
 pub use server::{Host, Server, ServerConfig, ServerEvent};
 pub use session::{Advanced, Correction, Session, SessionConfig, SessionStats};

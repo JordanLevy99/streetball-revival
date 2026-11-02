@@ -145,6 +145,13 @@ fn describe(e: &ServerEvent) -> String {
             addr,
             reasons,
         } => format!("{addr} refused for {name:?}: {}", reasons.join("; ")),
+        ServerEvent::Finished { name, record } => {
+            let [home, away] = record.score;
+            format!(
+                "match {name:?} round {} finished {home}-{away}",
+                record.round
+            )
+        }
     }
 }
 
