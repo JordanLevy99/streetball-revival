@@ -37,9 +37,11 @@ and sees who won, the box scores, and their records against each other.
 - Lobby changes: rotation, queues, "winner stays", team shuffle. Designed after
   a real game night on the hosted server.
 - Any change to the game client or the network protocol (`protocol::VERSION`
-  stays upstream's). No in-game account linking code.
+  stays upstream's). No in-game account linking code. Our own client build
+  is phase two (see "Next: phase two").
 - The Discord bot, leagues, seasons, incentives.
-- Playing in the browser.
+- Playing in the browser. Considered on 2026-11-01 and set aside in favour
+  of our own downloadable build.
 - Choosing the "headline" stats. All stats are stored; the site shows a small
   default set until Jordan picks.
 
@@ -272,6 +274,39 @@ Accounts join to participants through `name_claims` at query time (not copied
 into rows), so claims and releases apply retroactively without rewriting
 games.
 
+### How a game night starts (phase one, official release)
+
+What the code does today (`crates/street-game/src/online.rs`,
+`crates/street-net/src/code.rs`):
+
+- A **join code** is the server's IPv4 address (and port, if not 7375) in
+  Crockford base 32. The VPS therefore has one permanent code
+  (`street_net::code::encode(5.78.146.111:7375)`), which the site shows.
+- The in-game **Join With Code** joins a match on a server but never
+  creates one. A server with no match by that name refuses ("The server has
+  no match by that name.").
+- The in-game **Host 1 vs 1 / Host 3 vs 3** hosts on the player's own PC
+  with a built-in server. It never touches the VPS, so **those games are not
+  recorded**.
+- Creating a match on a remote server is only possible from the command
+  line: `street-game --create <server> --players 6` (match name defaults to
+  `street`, which is also what Join With Code asks for; the builder
+  confirms).
+
+So in phase one:
+
+1. The first person starts the night with the command above, pointed at the
+   VPS (they set teams, court and rules in the lobby as creator).
+2. Everyone else uses **Join With Code** with the VPS code.
+3. The site has a **Play** page with the join code, the exact creator
+   command for Windows (a ready-made shortcut target or `.bat` text, shown
+   as text to copy, never a download of game files), and a warning that
+   in-game Host games are not recorded.
+
+The builder verifies whether the release's single-file launcher passes
+command-line arguments through to the game; if not, the Play page points at
+`street-game` from the release zip instead.
+
 ### Deployment (VPS)
 
 - Build `street-server` on Jordan's Mac for `x86_64-unknown-linux-gnu`
@@ -331,6 +366,23 @@ his live website and other apps.
 - **Site in the fork under `web/`** rather than a separate repo. If the
   cross-game league becomes real, the game-agnostic tables move out with it.
 - **No admin UI**; Jordan fixes data on the server directly.
+
+## Next: phase two, our own build (decided, not designed)
+
+Jordan chose our own downloadable build over a browser version. Phase two
+gets its own design; recorded here so phase one doesn't block it:
+
+- A **"Play on Jordan's server"** entry on the Online page that creates or
+  joins the VPS match in one press, replacing phase one's command-line step.
+- **A macOS build** (it already runs on Apple Silicon; verified 2026-11-01),
+  alongside Windows and Linux.
+- Friends download ours instead of the official release, so the fork must
+  track upstream closely, and the VPS server and our client must share a
+  protocol version.
+- Likely later: the in-game account link code (phase one's names-on-the-site
+  linking stays as the fallback).
+
+Phase one's server, recorder, attribution and site carry over unchanged.
 
 ## Notes
 
