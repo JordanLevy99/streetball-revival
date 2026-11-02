@@ -9,3 +9,4 @@ license.workspace = true
 street-assets = { path = "../street-assets" }
 street-net = { path = "../street-net" }
 street-sim = { path = "../street-sim" }
+serde_json = { version = "1", features = ["preserve_order"] }
