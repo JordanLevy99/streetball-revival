@@ -329,9 +329,9 @@ Behaviour details:
 - Package as a `.app` bundle (launcher plus game inside), zipped. The game
   already runs on Apple Silicon (verified 2026-11-01: demo match, Metal
   backend, and an online match against a local server).
-- Signing: see the open question below. Without an Apple Developer account
-  the app is unsigned, and the release notes and Play page give the
-  one-time "right-click → Open" step.
+- **Unsigned** (decided by Jordan: no Apple Developer account). The release
+  notes and the Play page give the one-time first-open step (right-click →
+  Open, or System Settings → Privacy & Security → Open Anyway).
 - The launcher already handles macOS for links; the builder checks its
   disc picker, save folder (`~/Documents/Streetball Revival`), and controller
   support on a Mac.
