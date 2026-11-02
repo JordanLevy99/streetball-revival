@@ -23,14 +23,14 @@ const REQUIRED = ['PUBLIC_URL', 'DB_PATH', 'RESULTS_DIR', 'DISCORD_CLIENT_ID', '
 
 /**
  * Builds the config from `env` (normally `process.env`). Throws one error
- * naming every missing required variable, or naming `PORT` if it is not a
- * port number. An empty value counts as missing.
+ * naming every missing required variable, or naming `PUBLIC_URL` or `PORT` if
+ * it is malformed. An empty value counts as missing.
  */
 export function loadConfig(env: Env): Config {
   const required = _requireAll(env);
   return {
     basePath: _basePath(_value(env, 'BASE_PATH') ?? DEFAULT_BASE_PATH),
-    publicUrl: _stripTrailingSlashes(required.PUBLIC_URL),
+    publicUrl: _publicUrl(required.PUBLIC_URL),
     port: _port(_value(env, 'PORT')),
     dbPath: required.DB_PATH,
     resultsDir: required.RESULTS_DIR,
@@ -66,6 +66,19 @@ function _basePath(raw: string): string {
 
 function _stripTrailingSlashes(value: string): string {
   return value.replace(/\/+$/, '');
+}
+
+/** An absolute http(s) URL without trailing slashes; anything else would break every form's origin check. */
+function _publicUrl(raw: string): string {
+  if (!['http:', 'https:'].includes(_protocol(raw))) {
+    throw new Error(`PUBLIC_URL must be an absolute http(s) URL, got "${raw}"`);
+  }
+  return _stripTrailingSlashes(raw);
+}
+
+/** The URL's scheme, e.g. `https:`, or `''` if it doesn't parse as an absolute URL. */
+function _protocol(raw: string): string {
+  return URL.canParse(raw) ? new URL(raw).protocol : '';
 }
 
 function _port(raw: string | undefined): number {

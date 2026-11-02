@@ -94,6 +94,13 @@ describe('loadConfig', () => {
     expect(config({ PUBLIC_URL: 'https://example.test/' }).publicUrl).toBe('https://example.test');
   });
 
+  it('rejects_a_public_url_that_is_not_an_absolute_http_url', () => {
+    for (const url of ['jordanlevy.xyz', 'ftp://x']) {
+      expect(() => config({ PUBLIC_URL: url }), url).toThrow(`PUBLIC_URL must be an absolute http(s) URL, got "${url}"`);
+    }
+    expect(config({ PUBLIC_URL: 'https://x/' }).publicUrl).toBe('https://x');
+  });
+
   it('rejects_a_port_that_is_not_a_positive_integer', () => {
     for (const port of ['abc', '0', '-1', '30.5', '70000']) {
       expect(() => config({ PORT: port }), port).toThrow(/PORT/);

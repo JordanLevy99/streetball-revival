@@ -33,6 +33,10 @@ npm start          # needs the environment below
 A missing required variable stops the site at startup with a message naming it.
 `.env.example` lists the names.
 
+To keep them in a file, copy `.env.example` to `.env` (git-ignored) and fill it
+in. Nothing reads it on its own: run `node --env-file=.env --disable-warning=ExperimentalWarning src/main.ts`
+locally, or point systemd's `EnvironmentFile=` at it.
+
 Sign-in uses Discord's OAuth2 with the `identify` scope only. Register this
 redirect URL on the Discord application:
 
