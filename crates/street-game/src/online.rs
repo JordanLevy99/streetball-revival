@@ -1267,6 +1267,54 @@ fn creation(
     Ok(net)
 }
 
+/// Whether the setup the server welcomed this game to is the one it sent
+/// to make the match. Two games can pick the same match, so the world's
+/// generator (each game's own boot) tells them apart.
+fn made_the_match(
+    sent: Option<&street_net::MatchSetup>,
+    welcomed: &street_net::MatchSetup,
+) -> bool {
+    type Picks<'a> = (
+        &'a Vec<u8>,
+        &'a Vec<u16>,
+        u32,
+        &'a String,
+        &'a Vec<u8>,
+        &'a street_sim::Rng,
+    );
+    fn picks(s: &street_net::MatchSetup) -> Picks<'_> {
+        (
+            &s.roster_data,
+            &s.roster,
+            s.seed,
+            &s.court,
+            &s.extra,
+            s.world.generator(),
+        )
+    }
+    sent.is_some_and(|sent| picks(sent) == picks(welcomed))
+}
+
+/// Welcomed, before anything is picked: a second press of Play finds the
+/// match made, and the server keeps the first one's setup. This game then
+/// joins it: it picks its side, not the court and the rules.
+fn settle_creator(online: &mut Online) {
+    let Some(client) = &online.client else {
+        return;
+    };
+    if online.create
+        && client.round() == 0
+        && online.stage == crate::lobby::Stage::Sides
+        && client
+            .setup()
+            .is_some_and(|welcomed| !made_the_match(online.sent.as_ref(), welcomed))
+    {
+        info!("online: the match was made already: joining it");
+        online.create = false;
+        online.sent = None;
+    }
+}
+
 /// The lobby: join, load the server's match if it is not ours, then wait
 /// for everyone to be ready.
 fn lobby(
@@ -1373,6 +1421,7 @@ fn lobby(
     }
     let synced_before = online.synced;
     let online = &mut *online;
+    settle_creator(online);
     let client = online.client.as_mut().expect("joined above");
     // Before the match is picked, the lobby (`lobby.rs`).
     if online.lobby_flow && client.setup_version() == 0 && client.status() == Status::Lobby {
@@ -2155,6 +2204,19 @@ mod tests {
             form.help(0),
             "Join tonight's game on Jordan's server, or start it."
         );
+    }
+
+    #[test]
+    fn a_second_press_of_play_joins_the_match_the_first_one_made() {
+        let first = street_net::MatchSetup::standard(Default::default(), 7);
+        // The second game picked the same, on its own world (its boot's
+        // generator).
+        let mut second = first.clone();
+        second.world = street_net::MatchSetup::standard(Default::default(), 8).world;
+        assert!(made_the_match(Some(&first), &first));
+        assert!(!made_the_match(Some(&second), &first));
+        // A game that sent nothing made nothing.
+        assert!(!made_the_match(None, &first));
     }
 
     #[test]
