@@ -6,6 +6,10 @@
   "duration_s": 512.4,
   "server_match": "park",
   "round": 0,
+  "seed": 3735928559,
+  "roster": {
+    "base": null
+  },
   "court": {
     "id": "LOT9",
     "name": "Lot 9"

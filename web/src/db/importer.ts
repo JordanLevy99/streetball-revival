@@ -38,6 +38,10 @@ type ResultFile = {
   duration_s: number;
   server_match: string;
   round: number;
+  /** The round's random seed (a u32); absent from files written before it was added. */
+  seed?: number;
+  /** The roster mod the round used (`base`: its id in lowercase hex, or null for none); may be absent. */
+  roster?: { base: string | null };
   court: { id: string; name: string | null };
   teams: { id: number; name: string | null }[];
   rules: object;
@@ -122,6 +126,11 @@ const _isNameOrNull: Check = (value) => value === null || typeof value === 'stri
 const _isBoolean: Check = (value) => typeof value === 'boolean';
 const _isSide: Check = (value) => value === 0 || value === 1;
 
+/** Absent, or present and passing `check`. */
+function _optional(check: Check): Check {
+  return (value) => value === undefined || check(value);
+}
+
 function _arrayOf(check: Check): Check {
   return (value) => Array.isArray(value) && value.every(check);
 }
@@ -141,6 +150,8 @@ const RESULT_FILE: Check = _shaped({
   duration_s: _isNumber,
   server_match: _isString,
   round: _isInt,
+  seed: _optional(_isInt),
+  roster: _optional(_shaped({ base: (value) => value === null || _isString(value) })),
   court: _shaped({ id: _isString, name: _isNameOrNull }),
   teams: _arrayOf(_shaped({ id: _isInt, name: _isNameOrNull })),
   rules: _isObject,
@@ -189,7 +200,11 @@ function _insertAll(db: DatabaseSync, file: ResultFile): ImportOutcome {
 
 /** Inserts the `games` row; false when a game with this id is already in. */
 function _insertGame(db: DatabaseSync, file: ResultFile): boolean {
-  const meta = { court: file.court, teams: file.teams, rules: file.rules, winner: file.winner };
+  // JSON.stringify leaves out `seed` and `roster` when the file has neither.
+  const meta = {
+    court: file.court, teams: file.teams, rules: file.rules, winner: file.winner,
+    seed: file.seed, roster: file.roster,
+  };
   const { changes } = db
     .prepare(
       `INSERT INTO games (id, game, played_at, duration_s, server_match, round, meta_json)

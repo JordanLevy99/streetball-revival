@@ -107,6 +107,8 @@ describe('importResultFile', () => {
       teams: [{ id: 3, name: 'Harbor Hawks' }, { id: 7, name: 'Mesa Coyotes' }],
       rules: fixture(GAME_A).rules,
       winner: 0,
+      seed: 3735928559,
+      roster: { base: null },
     });
 
     const sides = rows(db, 'SELECT side, score, stats_json FROM sides WHERE game_id = ? ORDER BY side', GAME_A_ID);
@@ -119,6 +121,20 @@ describe('importResultFile', () => {
     expect(characters).toHaveLength(6);
     expect(characters[0]).toEqual({ actor: 0, side: 0, record_id: 41, name: 'Ada Reyes' });
     expect(characters[2]?.name).toBeNull();
+  });
+
+  it('a_roster_mod_id_is_kept_in_the_meta', () => {
+    const path = join(dir, 'modded.json');
+    writeFileSync(path, JSON.stringify({ ...fixture(GAME_A), seed: 7, roster: { base: '00c0ffee' } }));
+    expect(importResultFile(db, path)).toBe('imported');
+    const meta = JSON.parse(rows(db, 'SELECT meta_json FROM games')[0]?.meta_json as string) as Row;
+    expect(meta).toMatchObject({ seed: 7, roster: { base: '00c0ffee' } });
+  });
+
+  it('a_file_without_seed_or_roster_still_imports', () => {
+    expect(importResultFile(db, GAME_B)).toBe('imported');
+    const meta = JSON.parse(rows(db, 'SELECT meta_json FROM games')[0]?.meta_json as string) as Row;
+    expect(Object.keys(meta).sort()).toEqual(['court', 'rules', 'teams', 'winner']);
   });
 
   it('importing_twice_is_a_duplicate', () => {
@@ -175,6 +191,9 @@ describe('importResultFile', () => {
       (file.characters as { actor: number }[])[1]!.actor = 0;
       return JSON.stringify(file);
     }],
+    ['a_seed_that_is_not_an_integer', () => JSON.stringify({ ...fixture(GAME_A), seed: '3735928559' })],
+    ['a_roster_that_is_not_an_object', () => JSON.stringify({ ...fixture(GAME_A), roster: null })],
+    ['a_roster_base_that_is_not_a_string', () => JSON.stringify({ ...fixture(GAME_A), roster: { base: 12 } })],
     ['not_an_object', () => '[1, 2, 3]'],
   ])('a_file_with_%s_is_invalid', (_what, contents) => {
     const path = join(dir, 'bad.json');
