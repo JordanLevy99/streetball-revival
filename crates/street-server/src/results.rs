@@ -125,8 +125,10 @@ pub fn to_json(record: &GameRecord, names: &Names, played_at_unix: u64) -> Value
         "server_match": record.match_name,
         "round": record.round,
         "court": { "id": record.court, "name": names._court(&record.court) },
-        "teams": record.teams.map(|id| json!({ "id": id, "name": names.teams.get(&id) })),
+        "teams": _teams(record, names),
+        "roster": { "base": record.roster_base },
         "rules": _rules(&record.rules),
+        "seed": record.seed,
         "score": record.score,
         "winner": record.winner,
         "people": _people(record),
@@ -206,6 +208,18 @@ fn _safe(match_name: &str) -> String {
     if safe.is_empty() { "_".into() } else { safe }
 }
 
+/// The two teams: each named as the match's roster names it, else as the
+/// disc does, else `null`.
+fn _teams(record: &GameRecord, names: &Names) -> [Value; 2] {
+    std::array::from_fn(|side| {
+        let id = record.teams[side];
+        let name = record.team_names[side]
+            .as_ref()
+            .or_else(|| names.teams.get(&id));
+        json!({ "id": id, "name": name })
+    })
+}
+
 fn _rules(rules: &Rules) -> Value {
     json!({
         "goal": format!("{:?}", rules.goal),
@@ -266,7 +280,7 @@ fn _characters(record: &GameRecord, names: &Names) -> Value {
                 "actor": c.actor,
                 "side": c.side,
                 "record": c.record,
-                "name": names.players.get(&c.record),
+                "name": c.name.as_ref().or_else(|| names.players.get(&c.record)),
                 "stats": _stats(&c.stats),
             })
         })
@@ -334,12 +348,22 @@ mod tests {
             score: [21, 17],
             winner: 0,
             rules: Rules::default(),
-            characters: vec![CharacterLine {
-                actor: 0,
-                side: 0,
-                record: 41,
-                stats: line(9),
-            }],
+            characters: vec![
+                CharacterLine {
+                    actor: 0,
+                    side: 0,
+                    record: 41,
+                    name: None,
+                    stats: line(9),
+                },
+                CharacterLine {
+                    actor: 1,
+                    side: 0,
+                    record: 42,
+                    name: None,
+                    stats: line(0),
+                },
+            ],
             sides: [
                 SideLine {
                     stats: line(21),
@@ -357,6 +381,9 @@ mod tests {
                 stats: line(9),
             }],
             computer: [line(12), line(17)],
+            seed: 0xdead_beef,
+            roster_base: None,
+            team_names: [None, None],
         }
     }
 
@@ -416,6 +443,29 @@ mod tests {
             .map(String::as_str)
             .collect();
         assert_eq!(keys, SCHEMA_STAT_KEYS, "all 15, in the stats' order");
+        // A u32: a JSON number, exact in JavaScript.
+        assert_eq!(v["seed"], 0xdead_beef_u32);
+        assert!(v["seed"].is_u64());
+        assert!(v["roster"]["base"].is_null(), "the disc's own roster");
+    }
+
+    #[test]
+    fn the_match_rosters_names_win_over_the_discs() {
+        let mut r = record("park");
+        r.roster_base = Some("ab".repeat(32));
+        r.characters[0].name = Some("Bo Lantern".into());
+        r.team_names = [None, Some("Tin Owls".into())];
+        let v = to_json(&r, &names(), 1793502245);
+        assert_eq!(v["roster"]["base"], "ab".repeat(32));
+        assert_eq!(v["characters"][0]["name"], "Bo Lantern");
+        assert_eq!(v["teams"][1]["name"], "Tin Owls");
+        // Not carried: the disc's, else null.
+        assert_eq!(v["teams"][0]["name"], "Harbor Hawks");
+        assert!(v["characters"][1]["name"].is_null(), "neither has one");
+        r.characters[1].name = Some("Cy Marsh".into());
+        let v = to_json(&r, &Names::empty(), 1793502245);
+        assert_eq!(v["characters"][1]["name"], "Cy Marsh");
+        assert!(v["teams"][0]["name"].is_null());
     }
 
     #[test]

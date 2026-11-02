@@ -35,6 +35,7 @@ use std::net::SocketAddr;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
+use street_assets::roster_share::MatchRoster;
 use street_sim::{Input, Phase};
 
 use crate::attribution::{Ledger, Seated};
@@ -225,6 +226,11 @@ pub struct Host {
     name: String,
     round: u32,
     setup: MatchSetup,
+    /// The setup's roster as the server checked it ([`check_setup`]), for
+    /// the round's record; `None` for the disc's own.
+    ///
+    /// [`check_setup`]: crate::roster::check_setup
+    roster: Option<MatchRoster>,
     /// The setup's changes in the lobby ([`Message::Setup`]).
     setup_version: u32,
     /// The machine that created the match, the one that may replace its
@@ -259,9 +265,14 @@ pub struct Host {
 }
 
 impl Host {
-    /// A match on `setup`, its world with this server's disc's tables
-    /// installed; refused if they don't fit it.
-    fn new(name: String, mut setup: MatchSetup, disc: &Disc) -> Result<Self, String> {
+    /// A match on `setup` (its checked `roster`), its world with this
+    /// server's disc's tables installed; refused if they don't fit it.
+    fn new(
+        name: String,
+        mut setup: MatchSetup,
+        roster: Option<MatchRoster>,
+        disc: &Disc,
+    ) -> Result<Self, String> {
         disc.install(&mut setup.world)?;
         let state = setup.start();
         let first_sum = state.checksum();
@@ -270,6 +281,7 @@ impl Host {
             name,
             round: 0,
             setup,
+            roster,
             setup_version: 0,
             creator: None,
             state,
@@ -444,14 +456,14 @@ impl Host {
             |i| state.seat_of(i),
             &seated(&self.remotes, &state.seats),
         );
-        // The round's record, once, the tick it is won: replays hold the
-        // world, so its score and stats are final.
+        // The round's record, once: the state at the tick the round is won.
         if !self.recorded && matches!(self.state.world.phase, Phase::Over { .. }) {
             self.recorded = true;
             self.finished = game_record(
                 &self.name,
                 self.round,
                 &self.setup,
+                self.roster.as_ref(),
                 &self.state,
                 &self.ledger,
                 &self.seated(),
@@ -794,21 +806,24 @@ impl Server {
                 return;
             }
             // The anti-cheat: the roster, and the world against it.
-            if let Err(why) = crate::roster::check_setup(&setup, &self.cfg.rosters) {
-                self.events.push(ServerEvent::Refused {
-                    name: join.match_name.clone(),
-                    addr: from,
-                    reasons: why.reasons(),
-                });
-                let reason = match why {
-                    crate::roster::RosterError::UnknownMod(_) => Refusal::RosterMod,
-                    crate::roster::RosterError::Illegal(_) => Refusal::Roster,
-                };
-                self.refuse(from, reason);
-                return;
-            }
+            let roster = match crate::roster::check_setup(&setup, &self.cfg.rosters) {
+                Ok(roster) => roster,
+                Err(why) => {
+                    self.events.push(ServerEvent::Refused {
+                        name: join.match_name.clone(),
+                        addr: from,
+                        reasons: why.reasons(),
+                    });
+                    let reason = match why {
+                        crate::roster::RosterError::UnknownMod(_) => Refusal::RosterMod,
+                        crate::roster::RosterError::Illegal(_) => Refusal::Roster,
+                    };
+                    self.refuse(from, reason);
+                    return;
+                }
+            };
             let name = join.match_name.clone();
-            let host = match Host::new(name.clone(), setup, &self.disc) {
+            let host = match Host::new(name.clone(), setup, roster, &self.disc) {
                 Ok(host) => host,
                 Err(why) => {
                     self.events.push(ServerEvent::Refused {
@@ -913,11 +928,14 @@ impl Server {
                 .push(refused(vec!["the lobby's setup is not a match".into()]));
             return;
         }
-        if let Err(why) = crate::roster::check_setup(&setup, &self.cfg.rosters) {
-            self.events.push(refused(why.reasons()));
-            return;
-        }
-        let fresh = match Host::new(name.to_string(), setup, &self.disc) {
+        let roster = match crate::roster::check_setup(&setup, &self.cfg.rosters) {
+            Ok(roster) => roster,
+            Err(why) => {
+                self.events.push(refused(why.reasons()));
+                return;
+            }
+        };
+        let fresh = match Host::new(name.to_string(), setup, roster, &self.disc) {
             Ok(fresh) => fresh,
             Err(why) => {
                 self.events.push(refused(vec![why]));
@@ -929,6 +947,7 @@ impl Server {
         };
         host.setup_version = host.setup_version.wrapping_add(1);
         host.setup = fresh.setup;
+        host.roster = fresh.roster;
         host.state = fresh.state;
         host.history.clear();
         host.history_start = fresh.history_start;
@@ -1683,6 +1702,86 @@ mod validation_tests {
             .map(|p| (p.name.as_str(), p.side, p.seated_at_end))
             .collect();
         assert_eq!(seated, [("Tester", 0, true), ("Rookie", 1, false)]);
+    }
+
+    #[test]
+    fn a_match_on_a_roster_records_its_line_ups_names_and_seed() {
+        use street_assets::roster_share::{SharedRoster, blank, with_fields};
+        let names = [
+            "Ada Quill",
+            "Bo Lantern",
+            "Cy Marsh",
+            "Di Fennel",
+            "Ez Rook",
+            "Fi Thorn",
+        ];
+        // Six average records, as the standard world holds them, named.
+        let lineup: Vec<_> = (0..6)
+            .map(|k| {
+                let mut f = vec![0i16; 101];
+                f[8] = 78;
+                f[9] = 215;
+                f[10] = 78;
+                f[11] = 215;
+                f[16..27].fill(50);
+                f[68..101].fill(-1);
+                let mut p = with_fields(blank(k), f);
+                let (first, last) = names[k].split_once(' ').unwrap();
+                p.first_name = first.into();
+                p.last_name = last.into();
+                p
+            })
+            .collect();
+        let mut setup = MatchSetup::standard(Default::default(), 0x51ee_d5ed);
+        setup.roster = (0..6).collect();
+        for p in &mut setup.world.players {
+            let r = 50.0 / 99.0;
+            p.ratings = street_sim::Ratings {
+                shots: r,
+                threes: r,
+                dunks: r,
+                rebounds: r,
+                blocks: r,
+                steals: r,
+                handles: r,
+                speed: r,
+                power: r,
+                overall: r,
+                reach: street_sim::player::reach_for_height(78.0),
+            };
+        }
+        setup.roster_data = MatchRoster {
+            roster: SharedRoster {
+                players_len: 240,
+                teams_len: 49,
+                ..Default::default()
+            },
+            lineup,
+        }
+        .pack()
+        .unwrap();
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = Server::new(
+            Box::new(network.endpoint(addr(7375))),
+            ServerConfig::default(),
+            stand_ins(),
+        );
+        server.join(addr(5000), join("park", Some(setup)));
+        server.matches.get_mut("park").expect("created").remotes[0].ready = true;
+        let mut now = Duration::ZERO;
+        talk(&mut server, &mut now, 2000);
+        win(&mut server);
+        let events = talk(&mut server, &mut now, 1000);
+        let records = records(&events);
+        assert_eq!(records.len(), 1, "{events:?}");
+        let recorded: Vec<Option<&str>> = records[0]
+            .characters
+            .iter()
+            .map(|c| c.name.as_deref())
+            .collect();
+        assert_eq!(recorded, names.map(Some));
+        assert_eq!(records[0].seed, 0x51ee_d5ed);
+        assert_eq!(records[0].roster_base, None);
     }
 
     #[test]
