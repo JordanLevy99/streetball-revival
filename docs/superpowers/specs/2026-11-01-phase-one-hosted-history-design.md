@@ -209,7 +209,7 @@ test helpers, which already force `Phase::Over { winner: 0 }`.
 Lives in the fork under `web/`, so it shares the repo, CI, and publish check,
 without touching upstream files.
 
-- **Runtime:** Node (version ≥ 22.5 for the built-in `node:sqlite`). The site
+- **Runtime:** Node (version ≥ 22.13 for the built-in `node:sqlite` without a flag). The site
   uses its own Node under `/srv/streetball/` (a self-contained LTS binary),
   never upgrading the system Node that Jordan's other apps run on. Official
   `typescript` 7 for type checking. Not ts-rust (see Notes).
