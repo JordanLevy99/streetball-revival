@@ -61,8 +61,8 @@ afterEach(() => {
 describe('standings', () => {
   it('records_each_name_sorted_by_win_pct_then_wins_then_name', () => {
     expect(standings(db)).toEqual([
-      { key: 'name:jo', displayName: 'Jo', wins: 1, losses: 0, games: 2, winPct: 1, lastPlayed: GAME_B_AT },
-      { key: 'name:max', displayName: 'Max', wins: 1, losses: 0, games: 1, winPct: 1, lastPlayed: GAME_A_AT },
+      { key: 'name:max', displayName: 'Max', wins: 1, losses: 0, games: 2, winPct: 1, lastPlayed: GAME_B_AT },
+      { key: 'name:jo', displayName: 'Jo', wins: 1, losses: 1, games: 2, winPct: 0.5, lastPlayed: GAME_B_AT },
       { key: 'name:lee', displayName: 'Lee', wins: 1, losses: 1, games: 2, winPct: 0.5, lastPlayed: GAME_B_AT },
     ]);
   });
@@ -117,14 +117,14 @@ describe('standings', () => {
   it('an_account_with_two_names_adds_their_records', () => {
     claim(db, '111', 'jo');
     claim(db, '111', 'lee');
-    expect(record(db, 'acct:111')).toEqual({ wins: 2, losses: 1, games: 4, winPct: 2 / 3 });
+    expect(record(db, 'acct:111')).toEqual({ wins: 2, losses: 2, games: 4, winPct: 0.5 });
     expect(standings(db).map((r) => r.key)).toEqual(['name:max', 'acct:111']);
   });
 
   it('a_claim_in_another_game_is_ignored', () => {
     claim(db, '111', 'max');
     db.prepare("UPDATE name_claims SET game = 'chess'").run();
-    expect(record(db, 'name:max')).toEqual({ wins: 1, losses: 0, games: 1, winPct: 1 });
+    expect(record(db, 'name:max')).toEqual({ wins: 1, losses: 0, games: 2, winPct: 1 });
   });
 });
 
@@ -148,10 +148,10 @@ describe('a_person_who_rejoined_on_the_same_side (R15)', () => {
 
   it('counts_one_play_with_the_seated_outcome', () => {
     importRejoin(false, true);
-    expect(record(db, 'name:jo')).toEqual({ wins: 2, losses: 0, games: 3, winPct: 1 });
+    expect(record(db, 'name:jo')).toEqual({ wins: 2, losses: 1, games: 3, winPct: 2 / 3 });
     expect(player(db, 'name:jo')!.log.map((g) => [g.id, g.side, g.outcome])).toEqual([
       [REJOIN_ID, 0, 'win'],
-      [GAME_B_ID, 0, 'left'],
+      [GAME_B_ID, 0, 'loss'],
       [GAME_A_ID, 0, 'win'],
     ]);
   });
@@ -165,7 +165,7 @@ describe('a_person_who_rejoined_on_the_same_side (R15)', () => {
 
   it('a_play_whose_rows_all_left_is_left', () => {
     importRejoin(false, false);
-    expect(record(db, 'name:jo')).toEqual({ wins: 1, losses: 0, games: 3, winPct: 1 });
+    expect(record(db, 'name:jo')).toEqual({ wins: 1, losses: 1, games: 3, winPct: 0.5 });
     expect(player(db, 'name:jo')!.log[0]).toMatchObject({ id: REJOIN_ID, outcome: 'left' });
   });
 
@@ -187,18 +187,18 @@ describe('headToHead', () => {
     const h2h = headToHead(db, 'name:jo', 'name:lee');
     expect([h2h.aWins, h2h.bWins]).toEqual([1, 1]);
     expect(h2h.games.map((g) => [g.id, g.side, g.outcome])).toEqual([
-      [GAME_B_ID, 0, 'left'],
+      [GAME_B_ID, 0, 'loss'],
       [GAME_A_ID, 0, 'win'],
     ]);
   });
 
   it('a_left_play_wins_nothing_and_the_opponent_still_wins', () => {
-    const h2h = headToHead(db, 'name:lee', 'name:jo');
-    expect([h2h.aWins, h2h.bWins]).toEqual([1, 1]);
-    expect(h2h.games.map((g) => [g.id, g.outcome])).toEqual([
-      [GAME_B_ID, 'win'],
-      [GAME_A_ID, 'loss'],
+    expect(headToHead(db, 'name:max', 'name:lee')).toMatchObject({ aWins: 1, bWins: 1 });
+    expect(headToHead(db, 'name:max', 'name:lee').games.map((g) => [g.id, g.outcome])).toEqual([
+      [GAME_B_ID, 'left'],
+      [GAME_A_ID, 'win'],
     ]);
+    expect(headToHead(db, 'name:lee', 'name:max')).toMatchObject({ aWins: 1, bWins: 1 });
   });
 
   it('teammates_have_no_games', () => {
@@ -233,7 +233,7 @@ describe('player', () => {
     expect(page).toMatchObject({ key: 'name:jo', displayName: 'Jo', names: ['jo'] });
     expect(page.record).toEqual(standings(db).find((r) => r.key === 'name:jo'));
     expect(page.log.map((g) => [g.id, g.side, g.outcome])).toEqual([
-      [GAME_B_ID, 0, 'left'],
+      [GAME_B_ID, 0, 'loss'],
       [GAME_A_ID, 0, 'win'],
     ]);
   });
@@ -260,7 +260,7 @@ describe('player', () => {
     claim(db, '111', 'jo');
     const page = player(db, 'acct:111')!;
     expect(page).toMatchObject({ key: 'acct:111', displayName: 'Harbor Jo', avatar: 'a1b2c3', names: ['jo', 'lee'] });
-    expect(page.record).toMatchObject({ wins: 2, losses: 1, games: 4 });
+    expect(page.record).toMatchObject({ wins: 2, losses: 2, games: 4 });
     expect(page.log.map((g) => g.id)).toEqual([GAME_B_ID, GAME_B_ID, GAME_A_ID, GAME_A_ID]);
   });
 

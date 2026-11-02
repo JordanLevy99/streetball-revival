@@ -34,7 +34,7 @@
     {
       "name": "Jo",
       "side": 0,
-      "seated_at_end": false,
+      "seated_at_end": true,
       "stats": {
         "points": 6,
         "dunks": 0,
@@ -48,6 +48,28 @@
         "three_attempts": 0,
         "attempts": 5,
         "trick_points": 400,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "name": "Max",
+      "side": 0,
+      "seated_at_end": false,
+      "stats": {
+        "points": 2,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 1,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 2,
+        "trick_points": 200,
         "level1_gamebreakers": 0,
         "level2_gamebreakers": 0,
         "slams": 0
@@ -80,18 +102,18 @@
     {
       "side": 0,
       "stats": {
-        "points": 8,
+        "points": 6,
         "dunks": 0,
         "alley_oops": 0,
         "assists": 0,
         "rebounds": 1,
         "steals": 0,
         "blocks": 0,
-        "field_goals": 4,
+        "field_goals": 3,
         "threes": 0,
         "three_attempts": 0,
-        "attempts": 7,
-        "trick_points": 600,
+        "attempts": 5,
+        "trick_points": 400,
         "level1_gamebreakers": 0,
         "level2_gamebreakers": 0,
         "slams": 0

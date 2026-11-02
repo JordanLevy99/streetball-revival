@@ -96,7 +96,7 @@ describe('importResultFile', () => {
   it('a_side_whose_computer_never_played_has_no_computer_row', () => {
     importResultFile(db, GAME_B);
     const computer = participants(db, GAME_B_ID).filter((p) => p.is_computer === 1);
-    expect(computer.map((c) => [c.slot, c.side])).toEqual([[2, 0]]);
+    expect(computer.map((c) => [c.slot, c.side])).toEqual([[3, 0]]);
   });
 
   it('records_the_meta_sides_and_characters', () => {
@@ -132,7 +132,8 @@ describe('importResultFile', () => {
     expect(importResultFile(db, GAME_B)).toBe('imported');
     const people = participants(db, GAME_B_ID).filter((p) => p.is_computer === 0);
     expect(people.map((p) => [p.display_name, p.outcome])).toEqual([
-      ['Jo', 'left'],
+      ['Jo', 'loss'],
+      ['Max', 'left'],
       ['Lee', 'win'],
     ]);
   });
