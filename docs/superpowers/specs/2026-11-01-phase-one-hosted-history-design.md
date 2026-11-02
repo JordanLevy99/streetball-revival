@@ -21,8 +21,8 @@ and sees who won, the box scores, and their records against each other.
 
 ## Goals
 
-1. `street-server` runs permanently on Jordan's VPS as a hardened service that
-   friends join with the **official upstream release**.
+1. `street-server` runs permanently on Jordan's VPS as a hardened service.
+   Friends play on it with **our own build** of the fork.
 2. Every finished game (each round, rematches included) is recorded with its
    setup, score, each seat's typed name, and **every** stat the simulation
    keeps.
@@ -31,14 +31,19 @@ and sees who won, the box scores, and their records against each other.
    per game.
 4. Sign in with Discord; a signed-in player claims the in-game names they play
    under, and games under claimed names count toward their account.
+5. **Seamless joining:** from the Main Menu, one entry ("Play on Jordan's
+   server") creates the night's match on the VPS or joins it if it exists.
+   No codes, addresses or command lines.
+6. **Official macOS support:** our releases ship for Windows, Linux and
+   macOS (Apple Silicon), built by the fork's release workflow.
 
 ## Non-goals (phase one)
 
 - Lobby changes: rotation, queues, "winner stays", team shuffle. Designed after
   a real game night on the hosted server.
-- Any change to the game client or the network protocol (`protocol::VERSION`
-  stays upstream's). No in-game account linking code. Our own client build
-  is phase two (see "Next: phase two").
+- Changes to the network protocol (`protocol::VERSION` stays upstream's).
+  Client changes are limited to the join entry and what macOS needs.
+- The in-game account link code (see "Later").
 - The Discord bot, leagues, seasons, incentives.
 - Playing in the browser. Considered on 2026-11-01 and set aside in favour
   of our own downloadable build.
@@ -47,8 +52,9 @@ and sees who won, the box scores, and their records against each other.
 
 ## Anti-goals (would be a failure even if it works)
 
-- Friends need a special build to join. They must be able to use the official
-  release.
+- Joining takes more than: download our build, pick your own disc, choose
+  "Play on Jordan's server".
+- A game played on the VPS goes unrecorded because of how it was started.
 - Any game data reaches the repository or the website: no disc image, no
   extracted files, no art. The site never serves anything read from the disc
   except plain facts recorded per game (team and court names as text).
@@ -91,13 +97,15 @@ and sees who won, the box scores, and their records against each other.
 - The site is TypeScript.
 - Work happens in a fork of upstream (`origin` = the fork, `upstream` =
   luckvj, with push to upstream disabled).
+- Friends download **our** build from the fork; joining must be seamless;
+  macOS is officially supported. No browser version.
 
 ## Design
 
 ### Overview
 
 ```
- friends' official clients ──UDP 7375──▶ street-server (Rust, fork)
+ friends' clients (our build) ─UDP 7375─▶ street-server (Rust, fork)
                                             │ on each finished round
                                             ▼
                          /var/lib/streetball/results/<id>.json   (outbox)
@@ -108,7 +116,8 @@ and sees who won, the box scores, and their records against each other.
                                   Discord OAuth (identify)
 ```
 
-Three pieces with one narrow contract between them: the **result file**.
+Four pieces: the recorder and the site, with one narrow contract between
+them (the **result file**), accounts on the site, and our client build.
 
 ### 1. Recorder (Rust, in the fork)
 
@@ -223,6 +232,7 @@ without touching upstream files.
 | Head-to-head | pick two players: games where they were on opposite sides, record, recent games |
 | Game | date, court, teams, score, winner, a box score by **person** (attributed stats) and by **character** (the game's own), all recorded stats behind a "more" toggle |
 | Recent games | the latest games, newest first |
+| Play | download links to our latest release per OS, the three steps to join, the macOS first-open step if unsigned |
 
 **Default stats shown** until Jordan chooses: points, assists, rebounds,
 steals, blocks, dunks, trick points, gamebreakers (level 1 + 2).
@@ -274,38 +284,66 @@ Accounts join to participants through `name_claims` at query time (not copied
 into rows), so claims and releases apply retroactively without rewriting
 games.
 
-### How a game night starts (phase one, official release)
+### 4. Our build: seamless joining and macOS
 
-What the code does today (`crates/street-game/src/online.rs`,
-`crates/street-net/src/code.rs`):
+**Why a client change is needed** (what the code does today,
+`crates/street-game/src/online.rs`, `crates/street-net/src/code.rs`,
+`crates/street-launcher/src/main.rs`):
 
-- A **join code** is the server's IPv4 address (and port, if not 7375) in
-  Crockford base 32. The VPS therefore has one permanent code
-  (`street_net::code::encode(5.78.146.111:7375)`), which the site shows.
-- The in-game **Join With Code** joins a match on a server but never
-  creates one. A server with no match by that name refuses ("The server has
-  no match by that name.").
-- The in-game **Host 1 vs 1 / Host 3 vs 3** hosts on the player's own PC
-  with a built-in server. It never touches the VPS, so **those games are not
-  recorded**.
-- Creating a match on a remote server is only possible from the command
-  line: `street-game --create <server> --players 6` (match name defaults to
-  `street`, which is also what Join With Code asks for; the builder
-  confirms).
+- **Join With Code** joins a match on a server but never creates one; a
+  server with no match by that name refuses ("The server has no match by
+  that name.").
+- **Host 1 vs 1 / Host 3 vs 3** hosts on the player's own PC with a built-in
+  server. It never touches the VPS, so those games would not be recorded.
+- Creating on a remote server is possible only from the command line
+  (`street-game --create <server>`), and the launcher passes the game only
+  `--iso`, so even that is out of reach for a normal player.
 
-So in phase one:
+**The join entry.** A new first row on the Online page, "Play on Jordan's
+server" (label configurable), that connects to the configured server and:
 
-1. The first person starts the night with the command above, pointed at the
-   VPS (they set teams, court and rules in the lobby as creator).
-2. Everyone else uses **Join With Code** with the VPS code.
-3. The site has a **Play** page with the join code, the exact creator
-   command for Windows (a ready-made shortcut target or `.bat` text, shown
-   as text to copy, never a download of game files), and a warning that
-   in-game Host games are not recorded.
+- **joins** the match if it exists, or
+- **creates** it if not (the creator then sets teams, court and rules in the
+  lobby exactly as a host does today), using the same create path that
+  `--create` uses.
 
-The builder verifies whether the release's single-file launcher passes
-command-line arguments through to the game; if not, the Play page points at
-`street-game` from the release zip instead.
+Behaviour details:
+
+- The server address lives in one place (a constant with a
+  `--server`/environment override for testing), not scattered through the
+  UI. The fork is public, so the VPS address being in the code is fine.
+- One standing match name for the night (`street`, the existing default).
+  If two people press it at the same moment, one creates and the other
+  joins; the builder confirms the server already handles a create for a
+  match that now exists as a join, and adds that handling if not.
+- 3 vs 3 (`--players 6`) is the default for a created match.
+- If the server is unreachable or refuses, the page says why in plain words
+  (unreachable, wrong disc/version, full) using the existing refusal texts.
+- **Host 3 vs 3 / Join With Code stay** as upstream has them, for playing
+  without the VPS. The VPS entry is first and highlighted.
+
+**macOS.**
+
+- Add a macOS (Apple Silicon, `aarch64-apple-darwin`) job to the fork's
+  `.github/workflows/release.yml`, next to Windows and Linux.
+- Package as a `.app` bundle (launcher plus game inside), zipped. The game
+  already runs on Apple Silicon (verified 2026-11-01: demo match, Metal
+  backend, and an online match against a local server).
+- Signing: see the open question below. Without an Apple Developer account
+  the app is unsigned, and the release notes and Play page give the
+  one-time "right-click → Open" step.
+- The launcher already handles macOS for links; the builder checks its
+  disc picker, save folder (`~/Documents/Streetball Revival`), and controller
+  support on a Mac.
+
+**Where friends get it.** The fork's GitHub Releases page. The site's
+**Play** page links to the latest release for each OS and lists the three
+steps: download, pick your own disc, choose "Play on Jordan's server".
+
+**Staying close to upstream.** Client changes are confined to the Online
+page's rows and handlers plus the release workflow. Each upstream merge is
+followed by a release of ours, because the VPS server and our clients must
+share upstream's protocol version.
 
 ### Deployment (VPS)
 
@@ -339,6 +377,12 @@ his live website and other apps.
   plus one integration test in `street-net/tests/online.rs` style (simulated
   clock, loopback) asserting a `Finished` event with the right score and
   names. No disc needed for these tests.
+- Client: tests for the join entry's decision (join when the match exists,
+  create on `NoMatch`, the plain-words errors), for the configured address
+  and its override, and the two-presses-at-once case against a loopback
+  server.
+- Release: the macOS job produces a `.app` zip that launches on a clean
+  Apple Silicon Mac (checked by hand on Jordan's Mac for the first release).
 - Site: tests for import idempotency, outcome/standings math, head-to-head
   filtering, claim/release rules, and the OAuth callback (Discord mocked).
 - End to end before deploying: local server with `--results`, two `--bot`
@@ -366,28 +410,25 @@ his live website and other apps.
 - **Site in the fork under `web/`** rather than a separate repo. If the
   cross-game league becomes real, the game-agnostic tables move out with it.
 - **No admin UI**; Jordan fixes data on the server directly.
+- **Apple Silicon only** for macOS at first; Intel Macs later if needed.
+- **Upstream's Host and Join With Code stay** beside the new entry, for
+  playing without the VPS.
 
-## Next: phase two, our own build (decided, not designed)
+## Later (not this phase)
 
-Jordan chose our own downloadable build over a browser version. Phase two
-gets its own design; recorded here so phase one doesn't block it:
-
-- A **"Play on Jordan's server"** entry on the Online page that creates or
-  joins the VPS match in one press, replacing phase one's command-line step.
-- **A macOS build** (it already runs on Apple Silicon; verified 2026-11-01),
-  alongside Windows and Linux.
-- Friends download ours instead of the official release, so the fork must
-  track upstream closely, and the VPS server and our client must share a
-  protocol version.
-- Likely later: the in-game account link code (phase one's names-on-the-site
-  linking stays as the fallback).
-
-Phase one's server, recorder, attribution and site carry over unchanged.
+- The session lobby: rotation, queue, "winner stays", shuffle. Designed
+  after a real game night.
+- The in-game account link code: since everyone runs our build, a one-time
+  code from the site could sign games as the player. Names-on-the-site stays
+  as the fallback.
+- An Intel Mac build, if a friend needs one.
+- The cross-game Discord league bot, reading the game-agnostic tables.
 
 ## Notes
 
-- Upstream protocol `VERSION = 24` gates clients. Phase one never touches the
-  protocol, so it never forces friends onto a custom build.
+- Upstream protocol `VERSION = 24` gates clients. We never change it, so our
+  server stays compatible with upstream's official clients too (useful for a
+  friend who already has it, though only our build has the one-press join).
 - ts-rust (an experimental Rust port of the TypeScript 7 checker) was
   considered. It only speeds up type checking, which takes well under a second
   at this site's size, and its code is unreviewed by its author. Not used. It
