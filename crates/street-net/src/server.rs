@@ -260,7 +260,8 @@ pub struct Host {
     ledger: Ledger,
     /// This round's record is made.
     recorded: bool,
-    /// The record made this update, for [`Server::run`] to report.
+    /// The record made this tick, for [`Server::run`] to report once the
+    /// tick has validated.
     finished: Option<GameRecord>,
 }
 
@@ -1137,7 +1138,17 @@ impl Server {
                         .and_then(|()| host.state.validate().map_err(|e| e.to_string()))
                 }));
                 let failure = match result {
-                    Ok(Ok(())) => None,
+                    Ok(Ok(())) => {
+                        // A round won on a tick that validated is recorded,
+                        // whatever a later tick of this update does.
+                        if let Some(record) = host.finished.take() {
+                            self.events.push(ServerEvent::Finished {
+                                name: name.to_string(),
+                                record: Box::new(record),
+                            });
+                        }
+                        None
+                    }
                     Ok(Err(error)) => Some(format!("referee produced invalid state: {error}")),
                     Err(payload) => Some(
                         payload
@@ -1161,12 +1172,6 @@ impl Server {
             // Too far behind real time: let the clock go.
             host.ticks_run = host.ticks_run.max(due.saturating_sub(MAX_CATCH_UP + grace));
             host.owed = due - host.ticks_run;
-        }
-        if let Some(record) = host.finished.take() {
-            self.events.push(ServerEvent::Finished {
-                name: name.to_string(),
-                record: Box::new(record),
-            });
         }
 
         let addrs: Vec<SocketAddr> = host.remotes.iter().map(|r| r.addr).collect();
@@ -1702,6 +1707,33 @@ mod validation_tests {
             .map(|p| (p.name.as_str(), p.side, p.seated_at_end))
             .collect();
         assert_eq!(seated, [("Tester", 0, true), ("Rookie", 1, false)]);
+    }
+
+    #[test]
+    fn a_won_round_after_which_the_referee_faults_in_the_same_update_is_recorded() {
+        let network = MemoryNetwork::new(Conditions::default(), 1);
+        let mut server = park(&network);
+        let mut now = Duration::ZERO;
+        talk(&mut server, &mut now, 2000);
+        win(&mut server);
+        // The tick after the win gets no pad for a seat: indexing it panics
+        // in the referee, after the win's tick has validated.
+        let host = server.matches.get_mut("park").unwrap();
+        let after = host.state.tick() + 1;
+        host.remotes[0].pads.insert(after, Vec::new());
+        host.remotes[0].heard_at = now + Duration::from_millis(500);
+        // One update that catches up past both ticks.
+        let events = server.update(now + Duration::from_millis(500));
+        let finished = events
+            .iter()
+            .position(|e| matches!(e, ServerEvent::Finished { .. }));
+        let faulted = events
+            .iter()
+            .position(|e| matches!(e, ServerEvent::Faulted { name, .. } if name == "park"));
+        assert!(faulted.is_some(), "no fault: {events:?}");
+        assert_eq!(records(&events).len(), 1, "{events:?}");
+        assert!(finished < faulted, "{events:?}");
+        assert!(server.host("park").is_none());
     }
 
     #[test]
