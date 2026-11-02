@@ -26,7 +26,7 @@ Open **Assets** at the bottom of this page and pick your file:
 1. **Open `StreetballRevival-…-windows.exe`** (put it on your desktop or anywhere you like first).
    - If Windows says *"Windows protected your PC"*, click **More info**, then **Run anyway**. This free project's files aren't signed, so Windows doesn't know them yet.
    - Using a zip instead? Unzip it and open **`StreetballRevival.exe`** at the top of the `Streetball Revival` folder (Linux: `./StreetballRevival`).
-   - On a Mac: unzip `streetball-revival-…-macos.zip` and open **Streetball Revival**. macOS blocks apps from unidentified developers the first time. Right-click Streetball Revival and choose Open, then Open again. (Or: System Settings → Privacy & Security → Open Anyway.)
+   - On a Mac: unzip `streetball-revival-…-macos.zip` and open **Streetball Revival**. macOS blocks apps from unidentified developers the first time. Right-click Streetball Revival and choose Open, then Open again. (Or: System Settings → Privacy & Security → Open Anyway.) On macOS 15 or later, right-click → Open no longer offers Open: try to open it once, press Done, then go to System Settings → Privacy & Security and press Open Anyway.
 2. Press **Browse** and pick your `.iso`, or drag it onto the window. The launcher checks it is the right release and remembers it.
 3. Press **Play**.
 
