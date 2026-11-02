@@ -206,13 +206,13 @@ describe('importResultFile', () => {
 
 describe('importPending', () => {
   it('broken_files_are_rejected_and_the_rest_import', () => {
-    copyFileSync(GAME_A, join(dir, 'a.json'));
-    writeFileSync(join(dir, 'truncated.json'), '{"schema":1,');
-    writeFileSync(join(dir, 'future.json'), JSON.stringify({ ...fixture(GAME_B), schema: 2 }));
+    writeFileSync(join(dir, '0-truncated.json'), '{"schema":1,');
+    writeFileSync(join(dir, '1-future.json'), JSON.stringify({ ...fixture(GAME_B), schema: 2 }));
+    copyFileSync(GAME_A, join(dir, 'z-good.json'));
 
     expect(importPending(db, dir)).toEqual({ imported: 1, duplicate: 0, invalid: 2 });
-    expect(readdirSync(join(dir, 'imported'))).toEqual(['a.json']);
-    expect(readdirSync(join(dir, 'rejected')).sort()).toEqual(['future.json', 'truncated.json']);
+    expect(readdirSync(join(dir, 'imported'))).toEqual(['z-good.json']);
+    expect(readdirSync(join(dir, 'rejected')).sort()).toEqual(['0-truncated.json', '1-future.json']);
     expect(readdirSync(dir).sort()).toEqual(['imported', 'rejected']);
     expect(rows(db, 'SELECT id FROM games')).toEqual([{ id: GAME_A_ID }]);
   });
