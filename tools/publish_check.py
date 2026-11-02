@@ -31,7 +31,7 @@ MAGIC = (
 ISO_MAGIC = b"CD001"
 ISO_MAGIC_OFFSET = 0x8001
 
-SKIP_DIRS = {"target", ".git", ".claude"}
+SKIP_DIRS = {"target", ".git", ".claude", "dist"}
 
 # The original's publisher's and league's names stay out of the project's
 # own text; LEGAL.md is the one place that names them.

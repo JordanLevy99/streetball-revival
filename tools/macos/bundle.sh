@@ -54,17 +54,26 @@ _short_version() {
 _write_plist() {
     local app="$1" version
     version="$(_short_version "$2")"
-    sed "s|__VERSION__|$version|" "$HERE/Info.plist" > "$app/Contents/Info.plist"
+    sed "s|__VERSION__|$version|g" "$HERE/Info.plist" > "$app/Contents/Info.plist"
 }
 
 _sign() {
     codesign --force --deep -s - "$1"
 }
 
+# The zip holds the app's files alone: no resource forks, extended
+# attributes or ACLs, which ditto would store as "._" files. An unzip that
+# leaves those in the app breaks its seal, and macOS calls it damaged.
 _zip() {
     local app="$1" zip="$2"
     rm -f "$zip"
-    ditto -c -k --keepParent "$app" "$zip"
+    ditto -c -k --keepParent --norsrc --noextattr --noacl "$app" "$zip"
+}
+
+_check_zip() {
+    if zipinfo -1 "$1" | grep -Eq '(^|/)\._'; then
+        _fail "$1 holds \"._\" files"
+    fi
 }
 
 main() {
@@ -79,6 +88,7 @@ main() {
     _write_plist "$app" "$version"
     _sign "$app"
     _zip "$app" "$zip"
+    _check_zip "$zip"
     echo "bundle: made $app and $zip"
 }
 

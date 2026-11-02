@@ -1,5 +1,7 @@
 target/
 .claude/
+# Release builds made on this machine (tools/macos/bundle.sh).
+/dist/
 # Never commit game data: disc images, anything extracted or rendered from them.
 *.iso
 *.png
