@@ -5,10 +5,11 @@
 //! and a seat can change hands mid-game. The [`Ledger`] follows the pads:
 //! each tick, whatever a character's stats gained goes to the person whose
 //! seat drove it that tick, or to the computer of its side when no seat
-//! did. A person is their machine's address and their seat together: a
-//! seat's side is fixed while a game runs, and two people on one machine
-//! always sit in different seats, so two who share a name stay apart, on
-//! one side or both.
+//! did. A person is their machine's address, their seat and their name
+//! together: a seat's side is fixed while a game runs, two people on one
+//! machine always sit in different seats, and a machine that drops and
+//! rejoins under another name is someone else in the same seat. So two who
+//! share a name stay apart, on one side or both.
 
 use std::net::SocketAddr;
 
@@ -33,8 +34,8 @@ pub struct Tally {
     pub addr: SocketAddr,
     /// The seat, 0-based (1P = 0).
     pub seat: u8,
-    /// The name and side of the seat when the person was first seen there.
     pub name: String,
+    /// The side of the seat.
     pub side: u8,
     pub stats: Line,
 }
@@ -94,7 +95,7 @@ impl Ledger {
         let k = match self
             .people
             .iter()
-            .position(|p| p.addr == s.addr && p.seat == s.seat)
+            .position(|p| p.addr == s.addr && p.seat == s.seat && p.name == s.name)
         {
             Some(k) => k,
             None => {
@@ -229,6 +230,36 @@ mod tests {
         assert_eq!(
             (people[1].name.as_str(), people[1].stats[POINTS]),
             ("Lee", 1)
+        );
+    }
+
+    #[test]
+    fn a_seat_handed_to_another_name_on_one_machine_splits() {
+        let mut ledger = Ledger::default();
+        let drives = |i: usize| (i == 0).then_some(0);
+        let jo = [Seated {
+            seat: 0,
+            addr: addr(1),
+            name: "Jo",
+            side: 0,
+        }];
+        ledger.credit(&zeros(), &with(0, 2), side_of, drives, &jo);
+        let max = [Seated {
+            seat: 0,
+            addr: addr(1),
+            name: "Max",
+            side: 0,
+        }];
+        ledger.credit(&with(0, 2), &with(0, 3), side_of, drives, &max);
+        let people = ledger.people();
+        assert_eq!(people.len(), 2);
+        assert_eq!(
+            (people[0].name.as_str(), people[0].stats[POINTS]),
+            ("Jo", 2)
+        );
+        assert_eq!(
+            (people[1].name.as_str(), people[1].stats[POINTS]),
+            ("Max", 1)
         );
     }
 
