@@ -867,9 +867,9 @@ fn native_q_fast_key(value: u32) -> f32 {
 /// Quaternion built from three half angles by the formula in the
 /// `FnDeltaSingleQ` setup (0x38aa80), transcribed as written.
 fn euler(a: f32, b: f32, c: f32) -> [f32; 4] {
-    let (sa, ca) = a.sin_cos();
-    let (sb, cb) = b.sin_cos();
-    let (sc, cc) = c.sin_cos();
+    let (sa, ca) = libm::sincosf(a);
+    let (sb, cb) = libm::sincosf(b);
+    let (sc, cc) = libm::sincosf(c);
     [
         sb * ca * sc - cb * sa * cc,
         sb * ca * cc + cb * sa * sc,
@@ -976,7 +976,7 @@ fn delta_single_q<'a>(
             .iter()
             .zip(&table)
             .map(|(cur, t)| {
-                let n = cur[0].hypot(cur[1]).max(1e-6);
+                let n = libm::hypotf(cur[0], cur[1]).max(1e-6);
                 let (a, w) = (cur[0] / n, cur[1] / n);
                 let (p, q) = (t.pre, t.post);
                 match t.axis {

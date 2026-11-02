@@ -16,6 +16,7 @@
 //! that frame with the clip's rotations applied bone for bone, no retargeting
 //! (`<key>_canon.png`).
 
+#![allow(clippy::disallowed_methods)] // measured against the platform's maths
 use std::{fmt::Write as _, path::Path};
 
 use street_assets::{

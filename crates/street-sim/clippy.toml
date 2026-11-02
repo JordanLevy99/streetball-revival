@@ -1,0 +1,24 @@
+# Every machine in an online match must compute the same bits. The
+# platform's maths library (sin, cos, atan2, hypot, ...) rounds differently
+# on macOS, Linux and Windows, so these crates take them from `libm`
+# (street-sim's `math`) instead. Arithmetic and `sqrt` are exact everywhere.
+disallowed-methods = [
+    { path = "f32::sin", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::cos", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::tan", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::sin_cos", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::asin", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::acos", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::atan", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::atan2", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::hypot", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::exp", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::ln", reason = "platform libm differs across machines; use libm" },
+    { path = "f32::powf", reason = "platform libm differs across machines; use libm" },
+    { path = "f64::sin", reason = "platform libm differs across machines; use libm" },
+    { path = "f64::cos", reason = "platform libm differs across machines; use libm" },
+    { path = "f64::sin_cos", reason = "platform libm differs across machines; use libm" },
+    { path = "f64::atan2", reason = "platform libm differs across machines; use libm" },
+    { path = "f64::hypot", reason = "platform libm differs across machines; use libm" },
+    { path = "f64::powf", reason = "platform libm differs across machines; use libm" },
+]

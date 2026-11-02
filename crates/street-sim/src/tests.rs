@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods)] // measured against the platform's maths
+
 use super::*;
 
 /// The baskets where the Vol. 2 scene setup puts them.

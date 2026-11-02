@@ -92,8 +92,8 @@ pub fn local_target_for_script(script: u16) -> [f32; 3] {
 /// Compute self-toss world target for an actor from position, heading, height, and script id.
 pub fn target_for_player(position: [f32; 2], heading: f32, height: f32, script: u16) -> [f32; 3] {
     let [right, up, forward] = local_target_for_script(script);
-    let sin_h = heading.sin();
-    let cos_h = heading.cos();
+    let sin_h = crate::math::sin(heading);
+    let cos_h = crate::math::cos(heading);
     [
         position[0] + cos_h * right + sin_h * forward,
         up + height,

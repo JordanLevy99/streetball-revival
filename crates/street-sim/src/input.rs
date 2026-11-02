@@ -449,13 +449,13 @@ pub fn compute_physical_motion(
 pub fn native_cos_1024(angle: i32) -> f32 {
     let a = (angle as u32) & 0x3ff;
     if a < 0x100 {
-        ((a as f64) * std::f64::consts::PI / 512.0).cos() as f32
+        libm::cos((a as f64) * std::f64::consts::PI / 512.0) as f32
     } else if a < 0x200 {
-        -(((0x200 - a) as f64) * std::f64::consts::PI / 512.0).cos() as f32
+        -libm::cos(((0x200 - a) as f64) * std::f64::consts::PI / 512.0) as f32
     } else if a > 0x2ff {
-        (((0x400 - a) as f64) * std::f64::consts::PI / 512.0).cos() as f32
+        libm::cos(((0x400 - a) as f64) * std::f64::consts::PI / 512.0) as f32
     } else {
-        -(((a - 0x200) as f64) * std::f64::consts::PI / 512.0).cos() as f32
+        -libm::cos(((a - 0x200) as f64) * std::f64::consts::PI / 512.0) as f32
     }
 }
 

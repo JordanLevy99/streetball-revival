@@ -632,7 +632,10 @@ fn rotate(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
     [t[0], t[1], t[2]]
 }
 
+// Tests measure against the platform's maths; only the game's own results
+// must match across machines (clippy.toml).
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
 

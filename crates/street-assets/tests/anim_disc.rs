@@ -1,6 +1,7 @@
 //! Animation checks against a real USA disc image of the original game.
 //! Skipped unless STREET_ISO points at the image.
 
+#![allow(clippy::disallowed_methods)] // measured against the platform's maths
 use street_assets::{anim, iso::Iso};
 
 fn disc() -> Option<Iso<std::io::BufReader<std::fs::File>>> {

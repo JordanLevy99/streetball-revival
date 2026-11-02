@@ -647,8 +647,8 @@ impl PlayerGaitChannel {
         if moving {
             // Along the velocity, which the stick points (`0x167d88`),
             // whatever the facing.
-            let fx = course_rad.sin();
-            let fz = course_rad.cos();
+            let fx = crate::math::sin(course_rad);
+            let fz = crate::math::cos(course_rad);
             let step = speed * (1.0 / 60.0);
             position[0] += fx * step;
             position[1] += fz * step;

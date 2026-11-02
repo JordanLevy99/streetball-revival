@@ -5,11 +5,17 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
-# Animation sampling (`clip`), shared with Bevy (the same crate and math):
-# std's maths, as Bevy's build of it uses.
-glam = { version = "0.33.12", default-features = false, features = ["std"] }
+# Animation sampling (`clip`), shared with Bevy (the same crate and math).
+# An online match's disc digest and simulation read what this samples, so
+# every machine must compute the same bits: `libm` for slerp's acos and sin,
+# `scalar-math` for products and lengths in one order (SSE2 and NEON round
+# and sum differently). The features unify, so Bevy's glam computes alike.
+glam = { version = "0.33.12", default-features = false, features = ["std", "libm", "scalar-math"] }
 nod = "1.4.3"
 sha2 = "0.10"
+# Maths every machine computes alike (`anim`): an online match's disc
+# digest and simulation are built from what this crate decodes.
+libm = "0.2"
 # The player editor's roster.json (`roster_edits`).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0"

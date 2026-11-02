@@ -6353,6 +6353,7 @@ name = "street-assets"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "libm",
  "miniz_oxide 0.8.9",
  "nod",
  "png",

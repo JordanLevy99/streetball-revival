@@ -1129,7 +1129,10 @@ pub(crate) fn approach_sector(w: &World, i: usize) -> u32 {
     sector(word, rim, p.position)
 }
 
+// Tests measure against the platform's maths; only the game's own results
+// must match across machines (clippy.toml).
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
 
