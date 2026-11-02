@@ -28,9 +28,20 @@ jobs:
             binary: street-game
             server: street-server
             export: street-export
+          - os: macos-14
+            platform: macos
+            launcher: StreetballRevival
+            binary: street-game
+            server: street-server
+            export: street-export
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # The macOS runner may lack a bare `python`; this gives the steps below one.
+      - uses: actions/setup-python@v5
+        if: matrix.platform == 'macos'
+        with:
+          python-version: "3.12"
       - name: Install system libraries
         if: matrix.os == 'ubuntu-latest'
         run: >
@@ -47,6 +58,7 @@ jobs:
       - run: cargo test --workspace
       - run: python tools/publish_check.py
       - name: Gather the release folder
+        if: matrix.platform != 'macos'
         shell: pwsh
         run: |
           # The launcher and START HERE alone at the top; the programs it
@@ -65,6 +77,12 @@ jobs:
       - name: Zip the release (Linux, keeping the programs runnable)
         if: matrix.os == 'ubuntu-latest'
         run: cd dist && zip -r '../streetball-revival-${{ github.ref_name }}-${{ matrix.platform }}.zip' 'Streetball Revival'
+      - name: The app, signed ad hoc and zipped (macOS)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          tools/macos/bundle.sh target/release dist "${{ github.ref_name }}"
+          mv "dist/streetball-revival-${{ github.ref_name }}-macos.zip" .
       - name: The one-file game (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh
