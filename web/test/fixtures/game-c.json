@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "game": "streetball",
+  "id": "20261101T041500Z-park-r2",
+  "played_at": "2026-11-01T04:15:00Z",
+  "duration_s": 301.5,
+  "server_match": "park",
+  "round": 2,
+  "court": {
+    "id": "LOT9",
+    "name": "Lot 9"
+  },
+  "teams": [
+    {
+      "id": 3,
+      "name": "Harbor Hawks"
+    },
+    {
+      "id": 7,
+      "name": "Mesa Coyotes"
+    }
+  ],
+  "rules": {
+    "goal": "Points(21)",
+    "win_by": 2,
+    "debug": "Rules { goal: Points(21), win_by: 2, shot_clock: None, scoring: Streetball, dunks_only: false, tricks: true, gamebreakers: true, gamebreakers_score: true }"
+  },
+  "score": [
+    21,
+    12
+  ],
+  "winner": 0,
+  "people": [
+    {
+      "name": "Player",
+      "side": 0,
+      "seated_at_end": true,
+      "stats": {
+        "points": 21,
+        "dunks": 3,
+        "alley_oops": 0,
+        "assists": 2,
+        "rebounds": 5,
+        "steals": 1,
+        "blocks": 0,
+        "field_goals": 10,
+        "threes": 1,
+        "three_attempts": 2,
+        "attempts": 15,
+        "trick_points": 1800,
+        "level1_gamebreakers": 1,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "name": "Player",
+      "side": 1,
+      "seated_at_end": true,
+      "stats": {
+        "points": 12,
+        "dunks": 1,
+        "alley_oops": 0,
+        "assists": 1,
+        "rebounds": 3,
+        "steals": 0,
+        "blocks": 2,
+        "field_goals": 6,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 13,
+        "trick_points": 700,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    }
+  ],
+  "computer": [
+    {
+      "side": 0,
+      "stats": {
+        "points": 0,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "side": 1,
+      "stats": {
+        "points": 0,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    }
+  ],
+  "characters": [
+    {
+      "actor": 0,
+      "side": 0,
+      "record": 41,
+      "name": "Ada Reyes",
+      "stats": {
+        "points": 21,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    },
+    {
+      "actor": 1,
+      "side": 1,
+      "record": 44,
+      "name": "Cy Okafor",
+      "stats": {
+        "points": 12,
+        "dunks": 0,
+        "alley_oops": 0,
+        "assists": 0,
+        "rebounds": 0,
+        "steals": 0,
+        "blocks": 0,
+        "field_goals": 0,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 0,
+        "trick_points": 0,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      }
+    }
+  ],
+  "sides": [
+    {
+      "side": 0,
+      "score": 21,
+      "stats": {
+        "points": 21,
+        "dunks": 3,
+        "alley_oops": 0,
+        "assists": 2,
+        "rebounds": 5,
+        "steals": 1,
+        "blocks": 0,
+        "field_goals": 10,
+        "threes": 1,
+        "three_attempts": 2,
+        "attempts": 15,
+        "trick_points": 1800,
+        "level1_gamebreakers": 1,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      },
+      "side_stats": {
+        "meter_fills": 1,
+        "meter_drops": 0,
+        "meter_fills_pocketed": 0,
+        "meter_drops_pocketed": 0,
+        "biggest_lead": 11,
+        "raw": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          11,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "side": 1,
+      "score": 12,
+      "stats": {
+        "points": 12,
+        "dunks": 1,
+        "alley_oops": 0,
+        "assists": 1,
+        "rebounds": 3,
+        "steals": 0,
+        "blocks": 2,
+        "field_goals": 6,
+        "threes": 0,
+        "three_attempts": 0,
+        "attempts": 13,
+        "trick_points": 700,
+        "level1_gamebreakers": 0,
+        "level2_gamebreakers": 0,
+        "slams": 0
+      },
+      "side_stats": {
+        "meter_fills": 0,
+        "meter_drops": 0,
+        "meter_fills_pocketed": 0,
+        "meter_drops_pocketed": 0,
+        "biggest_lead": 2,
+        "raw": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}
