@@ -121,6 +121,7 @@
 //!   confirmed state ([`Session::confirmed`]) if they must not see guesses.
 //! - Leaving: [`Client::leave`]; the seats go to the computer.
 
+pub mod attribution;
 pub mod browser;
 pub mod client;
 pub mod code;
