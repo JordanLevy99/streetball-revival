@@ -5,8 +5,10 @@
 //! and a seat can change hands mid-game. The [`Ledger`] follows the pads:
 //! each tick, whatever a character's stats gained goes to the person whose
 //! seat drove it that tick, or to the computer of its side when no seat
-//! did. A person is their address and name together, so two people who
-//! share a name stay apart.
+//! did. A person is their machine's address and their seat together: a
+//! seat's side is fixed while a game runs, and two people on one machine
+//! always sit in different seats, so two who share a name stay apart, on
+//! one side or both.
 
 use std::net::SocketAddr;
 
@@ -29,8 +31,10 @@ pub struct Seated<'a> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tally {
     pub addr: SocketAddr,
+    /// The seat, 0-based (1P = 0).
+    pub seat: u8,
+    /// The name and side of the seat when the person was first seen there.
     pub name: String,
-    /// The side they were first seen on.
     pub side: u8,
     pub stats: Line,
 }
@@ -90,12 +94,13 @@ impl Ledger {
         let k = match self
             .people
             .iter()
-            .position(|p| p.addr == s.addr && p.name == s.name)
+            .position(|p| p.addr == s.addr && p.seat == s.seat)
         {
             Some(k) => k,
             None => {
                 self.people.push(Tally {
                     addr: s.addr,
+                    seat: s.seat,
                     name: s.name.to_owned(),
                     side: s.side,
                     stats: [0; ACTOR_STATS],
@@ -254,6 +259,46 @@ mod tests {
     }
 
     #[test]
+    fn one_name_on_both_sides_stays_two_people() {
+        let mut ledger = Ledger::default();
+        let seated = [
+            Seated {
+                seat: 0,
+                addr: addr(1),
+                name: "Player",
+                side: 0,
+            },
+            Seated {
+                seat: 3,
+                addr: addr(1),
+                name: "Player",
+                side: 1,
+            },
+        ];
+        let mut after = with(0, 2);
+        after[3] = line(3);
+        ledger.credit(
+            &zeros(),
+            &after,
+            side_of,
+            |i| (i % 3 == 0).then_some(i),
+            &seated,
+        );
+        let people = ledger.people();
+        assert_eq!(people.len(), 2);
+        assert_eq!(
+            (people[0].seat, people[0].side, people[0].stats[POINTS]),
+            (0, 0, 2)
+        );
+        assert_eq!(
+            (people[1].seat, people[1].side, people[1].stats[POINTS]),
+            (3, 1, 3)
+        );
+        assert_eq!(ledger.computer(), &[line(0); 2]);
+        assert_sides_match(&ledger, &zeros(), &after);
+    }
+
+    #[test]
     fn everyone_seated_appears_even_without_stats() {
         let mut ledger = Ledger::default();
         let seated = [
@@ -299,11 +344,11 @@ mod tests {
                     }
                 }
             }
-            // Seat k sits on side k / 3, and whoever sits there stays on
-            // that side (their address says which); each actor is driven
-            // by a seat of its own side, or by the computer.
+            // Seat k sits on side k / 3; one machine and name may sit on
+            // either side. Each actor is driven by a seat of its own side,
+            // or by the computer.
             let people: Vec<(SocketAddr, &str)> = (0..6)
-                .map(|k| (addr(k / 3 * 10 + next(3) as u8), names[next(4) as usize]))
+                .map(|_| (addr(next(3) as u8), names[next(4) as usize]))
                 .collect();
             let seated: Vec<Seated> = (0..6u8)
                 .filter(|_| next(3) != 0)
@@ -329,11 +374,17 @@ mod tests {
         assert!(ledger.people().len() > 6, "seats changed hands");
         assert!(ledger.people().iter().any(|p| p.stats != line(0)));
         assert!(ledger.computer().iter().all(|c| *c != line(0)));
+        assert_sides_match(&ledger, &first, &before);
+    }
+
+    /// For each side and stat, the side's people and its computer together
+    /// gained what the side's characters did from `first` to `last`.
+    fn assert_sides_match(ledger: &Ledger, first: &[Line], last: &[Line]) {
         for side in 0..2 {
             for stat in 0..ACTOR_STATS {
-                let played: i32 = (0..6)
+                let played: i32 = (0..first.len())
                     .filter(|&i| side_of(i) == side)
-                    .map(|i| before[i][stat] - first[i][stat])
+                    .map(|i| last[i][stat] - first[i][stat])
                     .sum();
                 let credited: i32 = ledger
                     .people()
