@@ -1,0 +1,20 @@
+{
+  "name": "streetball-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Group history for streetball games: imports result files into SQLite and shows standings.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "start": "node src/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}
